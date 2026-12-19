@@ -134,7 +134,7 @@ class MyStiebelBaseEntity(CoordinatorEntity):
 
     @property
     def available(self):
-        return self.coordinator.last_update_success
+        return self.coordinator.last_update_success and self.coordinator.device_online
 
 
 class MyStiebelCalculatedSensor(MyStiebelBaseEntity, SensorEntity):
