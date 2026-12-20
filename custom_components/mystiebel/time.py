@@ -182,21 +182,24 @@ class MyStiebelHygieneTimeEntity(CoordinatorEntity, TimeEntity):
         self._attr_entity_category = EntityCategory.CONFIG
         self._attr_entity_registry_enabled_default = True  # Enable by default as it's useful
 
-        # Device info
+        # Device info, built in one call: since Home Assistant 2026.11 DeviceInfo
+        # is a dataclass, and setting its keys afterwards is deprecated
+        optional_device_info = {}
+        if coordinator.sw_version:
+            optional_device_info["sw_version"] = coordinator.sw_version
+
+        if coordinator.mac_address:
+            optional_device_info["connections"] = {
+                (CONNECTION_NETWORK_MAC, coordinator.mac_address)
+            }
+
         self._attr_device_info = DeviceInfo(
             identifiers={(DOMAIN, coordinator.installation_id)},
             name=coordinator.device_name,
             manufacturer="Stiebel Eltron",
             model=coordinator.model,
+            **optional_device_info,
         )
-
-        if coordinator.sw_version:
-            self._attr_device_info["sw_version"] = coordinator.sw_version
-
-        if coordinator.mac_address:
-            self._attr_device_info["connections"] = {
-                (CONNECTION_NETWORK_MAC, coordinator.mac_address)
-            }
 
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
