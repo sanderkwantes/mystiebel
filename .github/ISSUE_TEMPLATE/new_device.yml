@@ -1,0 +1,56 @@
+name: New device support request
+description: Request support for a MyStiebel model or a missing device feature.
+title: "[Device support] "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This issue is public. Leave out account details, addresses, identifiers and logs.
+        Keep your device settings unchanged. The diagnostics report uses existing cloud traffic.
+  - type: input
+    id: model
+    attributes:
+      label: Device model
+      description: Enter the manufacturer’s model designation. Omit serial numbers and personal device names.
+      placeholder: VRC-W 450 Premium
+    validations:
+      required: true
+  - type: input
+    id: product
+    attributes:
+      label: Product number
+      description: Include only the catalogue number shared by all units of this model.
+  - type: input
+    id: profile
+    attributes:
+      label: MyStiebel profile code
+      description: If known, enter only the model code. Omit the city and installation ID.
+      placeholder: LWZx80
+  - type: textarea
+    id: features
+    attributes:
+      label: What does the official app show, and what is missing in Home Assistant?
+      description: List the sensors and controls you see. Mention whether setup succeeds.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Reviewed MyStiebel issue report
+      description: |
+        In Home Assistant, go to Settings → Devices & services → MyStiebel.
+        Open the menu for the affected entry and choose Download diagnostics.
+        Paste only the contents of data.issue_report after reviewing them.
+        Leave this blank if unavailable. Never attach the full download.
+      render: json
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Optional screenshots
+      description: Crop out names, locations, account details, serial numbers, QR codes and device identifiers.
+  - type: checkboxes
+    id: testing
+    attributes:
+      label: Testing
+      options:
+        - label: I am willing to test experimental support for this model.

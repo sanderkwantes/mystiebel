@@ -22,6 +22,7 @@ from .const import (
     WEBSOCKET_RECONNECT_MAX,
     WS_URL,
 )
+from .observations import RegisterObservations
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -70,6 +71,7 @@ class WebSocketClient:
         self.coordinator = coordinator
         self.auth = auth
         self.fields_to_monitor = fields_to_monitor
+        self.observations = RegisterObservations(fields_to_monitor)
         self.reconnect_delay = WEBSOCKET_RECONNECT_INITIAL
         self._running = True
         self._task = None
@@ -286,6 +288,7 @@ class WebSocketClient:
         _LOGGER.debug("Value snapshot received with %d values", len(fields))
 
         # Process the data
+        self.observations.observe(fields, snapshot=True)
         self.coordinator.process_data_update(fields)
 
         if not self._subscribed:
@@ -303,11 +306,11 @@ class WebSocketClient:
     async def _handle_value_update(self, data: dict[str, Any]) -> None:
         """Handle value change notification."""
         params = data.get("params", {})
-        _LOGGER.debug("Raw valuesChanged params: %s", params)
         updates = self._normalize_value_updates(params)
         if not updates:
-            _LOGGER.warning("Unrecognized valuesChanged payload shape: %s", params)
+            _LOGGER.warning("Unrecognized valuesChanged payload shape")
             return
+        self.observations.observe(updates)
         self.coordinator.process_data_update(updates)
 
     @staticmethod

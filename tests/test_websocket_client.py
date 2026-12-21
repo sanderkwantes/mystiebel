@@ -55,10 +55,7 @@ class FakeWebSocket:
 async def test_values_response_subscribes_only_once_per_connection():
     coordinator = FakeCoordinator()
     ws = FakeWebSocket()
-    client = WebSocketClient.__new__(WebSocketClient)
-    client.coordinator = coordinator
-    client.fields_to_monitor = [15, 16]
-    client._subscribed = False
+    client = WebSocketClient(None, None, coordinator, None, [15, 16])
 
     await client._handle_values_response(
         ws,

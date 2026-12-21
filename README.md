@@ -102,6 +102,10 @@ If the date looks wrong, check the boiler’s system clock in the MyStiebel app.
 
 The integration creates 42 `time` entities to control the heating schedules.
 
+## New device support
+
+Use the [passive diagnostics guide](docs/passive-diagnostics.md) and the [new device support template](.github/ISSUE_TEMPLATE/new_device.yml) to report missing features. Share only the reviewed `data.issue_report` section. Keep the full Home Assistant download private.
+
 ## Contributions
 
 Contributions are welcome! If you find a bug or have a feature request, please open an issue on the GitHub repository.
