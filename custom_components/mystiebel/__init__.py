@@ -3,9 +3,11 @@
 import logging
 import uuid
 
+import aiohttp
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
 from homeassistant.helpers import aiohttp_client
 from homeassistant.helpers import entity_registry as er
 
@@ -38,6 +40,25 @@ async def _async_restart_connection(hass: HomeAssistant, call: ServiceCall) -> N
             continue
         _LOGGER.info("Restarting WebSocket connection for %s", coordinator.installation_id)
         await websocket_client.restart()
+
+
+async def _fetch_installations(auth: MyStiebelAuth) -> dict:
+    """Let HA retry transient cloud failures during entry setup."""
+    try:
+        await auth.authenticate()
+        return await auth.get_installations()
+    except aiohttp.ClientResponseError as err:
+        if err.status in (401, 403):
+            raise ConfigEntryAuthFailed("MyStiebel denied access") from err
+        if err.status in (408, 429) or 500 <= err.status < 600:
+            raise ConfigEntryNotReady(f"MyStiebel returned HTTP {err.status}") from err
+        raise
+    except (
+        aiohttp.ClientConnectionError,
+        aiohttp.ClientPayloadError,
+        TimeoutError,
+    ) as err:
+        raise ConfigEntryNotReady("Cannot reach MyStiebel") from err
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -97,10 +118,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     installation_id = str(entry.data["installation_id"])
 
     auth = MyStiebelAuth(session, username, password, client_id)
-    await auth.authenticate()
+    installations = await _fetch_installations(auth)
     token = auth.token
-
-    installations = await auth.get_installations()
     device_data = next(
         (item for item in installations["items"] if str(item["id"]) == installation_id),
         None,

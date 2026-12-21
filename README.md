@@ -80,6 +80,10 @@ You can configure the values for the calculated sensors (Available Baths and Sho
 2.  Find the MyStiebel integration and click the **"CONFIGURE"** button.
 3.  Set your average volume for a bath and output for a shower. The integration will automatically reload with the new values.
 
+### Automatic setup retries
+
+If Home Assistant starts before DNS or the network is ready, it retries MyStiebel setup automatically. Check **Settings → Devices & services → MyStiebel** for the [retry message and recovery details](docs/issue-22-startup-retry.md).
+
 ### Device clock
 
 On supported WWK devices, **Device time** and **Clock drift** show the reported local clock and its difference from Home Assistant in minutes. Positive values mean the device is ahead. Use **Synchronize time** for a manual correction after a fresh clock update arrives.
