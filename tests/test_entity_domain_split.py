@@ -178,3 +178,51 @@ async def test_real_profiles_have_disjoint_ids():
         return {entity.unique_id for entity in entities}
 
     assert (await collect_ids("101")).isdisjoint(await collect_ids("102"))
+
+
+async def test_lwzx80_only_exposes_ventilation_and_system_data():
+    from custom_components.mystiebel import time
+    from custom_components.mystiebel.parameters import load_profile
+
+    c = FakeCoordinator(load_profile("en", "LWZx80")["parameters"])
+    c.active_fields = list(c.parameters)
+    assert {i for i in c.active_fields if i < 65523} == {
+        2553,
+        2554,
+        2555,
+        2557,
+        2558,
+        2563,
+        2564,
+        2565,
+    }
+    assert not switch._setup_switch_entities(c)
+    assert not select._setup_select_entities(c)
+    assert not number._setup_number_entities(c)
+    assert not time._setup_time_entities(c)
+    hass = FakeHass(c)
+    sensors = await _collect(sensor, hass)
+    assert len(sensors) == 11  # Seven ventilation sensors and four system sensors
+    (bypass,) = await _collect(binary_sensor, hass)
+    assert bypass.is_on is None
+    c.data.update({2555: 1, 2565: "4"})
+    assert bypass.is_on
+    mode = next(s for s in sensors if getattr(s, "_register_index", None) == 2565)
+    assert mode.native_value == "Time program"
+    c.data.update({2555: 0, 2564: "1"})
+    assert bypass.is_on is False
+    fan = next(s for s in sensors if getattr(s, "_register_index", None) == 2564)
+    assert fan.native_value == 1
+    assert mode.native_value == "Time program"
+
+
+def test_ventilation_profile_is_read_only_and_preserves_wwk():
+    from custom_components.mystiebel.const import SYSTEM_INFO_REGISTERS
+    from custom_components.mystiebel.parameters import load_parameters, load_profile
+
+    profile = load_profile("en", "lwzx80")
+    assert set(profile["parameters"]) == SYSTEM_INFO_REGISTERS | set(
+        profile["user_fields"]
+    )
+    assert all(p["access"] == ["read"] for p in profile["parameters"].values())
+    assert load_profile("en", "WWK-I 200 Plus") == load_parameters("en")

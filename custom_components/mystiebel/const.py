@@ -57,7 +57,7 @@ ESSENTIAL_CONTROLS = [
 
 # List of individual sensors to exclude from creation,
 # because they are used to build more advanced, combined sensors.
-EXCLUDED_INDIVIDUAL_SENSORS = {
+SYSTEM_INFO_REGISTERS = {
     # Version numbers (major, minor, patch, revision for Controller and Wi-Fi)
     65523,
     65524,
@@ -76,6 +76,10 @@ EXCLUDED_INDIVIDUAL_SENSORS = {
     65558,
     65593,
     65594,
+}
+
+EXCLUDED_INDIVIDUAL_SENSORS = {
+    *SYSTEM_INFO_REGISTERS,
     # Runtime numbers in days and hours (are combined into a single sensor)
     2449,
     555,

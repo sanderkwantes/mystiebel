@@ -27,6 +27,9 @@
     }
   },
   "options": {
+    "abort": {
+      "read_only_ventilation": "This ventilation unit is read-only and has no configurable options."
+    },
     "step": {
       "init": {
         "title": "MyStiebel Options",

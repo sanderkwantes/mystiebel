@@ -6,7 +6,12 @@ from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 
-from .const import DOMAIN, ESSENTIAL_SENSORS, EXCLUDED_INDIVIDUAL_SENSORS, NUMERIC_CONTROL_TYPES
+from .const import (
+    DOMAIN,
+    ESSENTIAL_SENSORS,
+    EXCLUDED_INDIVIDUAL_SENSORS,
+    NUMERIC_CONTROL_TYPES,
+)
 from .sensor import MyStiebelBaseEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,7 +53,7 @@ class MyStiebelBinarySensor(MyStiebelBaseEntity, BinarySensorEntity):
         self._register_index = register_index
         self._attr_unique_id = f"mystiebel_{coordinator.installation_id}_{register_index}"
         self._attr_name = param.get("display_name")
-        if register_index not in ESSENTIAL_SENSORS:
+        if register_index not in ESSENTIAL_SENSORS and not param.get("enabled"):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
             self._attr_entity_registry_enabled_default = False
         else:
@@ -63,4 +68,4 @@ class MyStiebelBinarySensor(MyStiebelBaseEntity, BinarySensorEntity):
         try:
             return float(self.coordinator.data.get(self._register_index)) == 1.0
         except (ValueError, TypeError):
-            return False
+            return self._param.get("missing_state", False)

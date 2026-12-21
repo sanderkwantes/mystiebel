@@ -14,6 +14,7 @@ from homeassistant.helpers import aiohttp_client
 from .const import DOMAIN
 from .device_clock import AUTO_SYNC, supports_sync
 from .mystiebel_auth import MyStiebelAuth
+from .parameters import is_ventilation_profile
 from .storage import CredentialStore
 
 _LOGGER = logging.getLogger(__name__)
@@ -140,6 +141,9 @@ class MyStiebelOptionsFlowHandler(config_entries.OptionsFlow):
         self, user_input: dict[str, Any] | None = None
     ) -> FlowResult:
         """Manage the options."""
+        coordinator = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+        if coordinator and is_ventilation_profile(coordinator.model):
+            return self.async_abort(reason="read_only_ventilation")
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 
@@ -154,7 +158,6 @@ class MyStiebelOptionsFlowHandler(config_entries.OptionsFlow):
                 ): vol.All(vol.Coerce(int), vol.Range(min=1)),
             }
         )
-        coordinator = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
         if supports_sync(coordinator):
             data_schema = data_schema.extend(
                 {vol.Optional(AUTO_SYNC, default=options.get(AUTO_SYNC, False)): bool}

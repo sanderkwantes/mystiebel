@@ -2,7 +2,7 @@
 
 [![hacs_badge](https://img.shields.io/badge/HACS-Custom-orange.svg)](https://hacs.xyz)
 
-The `MyStiebel` integration allows you to connect and control your Stiebel Eltron heat pump boiler through the official MyStiebel cloud service. It provides a comprehensive set of entities to monitor and manage your device directly from Home Assistant.
+MyStiebel connects Home Assistant to the MyStiebel cloud. It supports monitoring and control of WWK heat pump boilers and read-only monitoring of the [VRC-W 450 Premium ventilation unit](docs/issue-19-lwzx80-ventilation.md) (cloud profile `LWZx80`).
 
 This integration was built by reverse-engineering the API used by the official MyStiebel mobile app and is not officially affiliated with Stiebel Eltron.
 
@@ -10,7 +10,7 @@ This integration was built by reverse-engineering the API used by the official M
 
 ## Features
 
-This integration provides a rich set of features to fully integrate your Stiebel Eltron device into Home Assistant:
+Available entities depend on the device profile. Ventilation units report extract air conditions, bypass state, fan level, requested mode, intensive ventilation timers and filter life. The controls and hot water calculations below apply to WWK boilers.
 
 * **Multi-Device Support:** The configuration flow allows you to add multiple Stiebel Eltron devices from a single MyStiebel account, each appearing as a separate device in Home Assistant.
 * **Rich Device Information:** Automatically populates device information, including model, manufacturer, software version, and MAC address.

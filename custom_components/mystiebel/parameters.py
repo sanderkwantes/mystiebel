@@ -4,6 +4,8 @@ import json
 import logging
 from pathlib import Path
 
+from .const import SYSTEM_INFO_REGISTERS
+
 _LOGGER = logging.getLogger(__name__)
 json_path = Path(__file__).resolve().parent / "data" / "parameters.json"
 
@@ -99,4 +101,59 @@ def load_parameters(language="en", json_file_path=json_path):
         "alarms": alarm_map,
         "user_fields": user_friendly_fields,
         "all_fields": list(parameter_map.keys()),
+    }
+
+
+def is_ventilation_profile(model: str) -> bool:
+    """Identify the VRC-W ventilation profile reported by MyStiebel."""
+    return model.casefold() == "lwzx80"
+
+
+def load_profile(language: str, model: str) -> dict:
+    """Select the register set before subscribing or building entities."""
+    data = load_parameters(language)
+    if not is_ventilation_profile(model):
+        return data
+
+    # VRC-W 450 Premium observations in issue #19. Keep control read-only
+    # until the mode and duration behaviour is verified on hardware.
+    fields = {
+        2553: ("Extract air humidity", "Humidity", "humidity"),
+        2554: ("Extract air temperature", "Temperature", "degree_celsius"),
+        2555: ("Bypass open", "State", "none"),
+        2557: ("Intensive ventilation remaining", "Minute", "minute"),
+        2558: ("Time until filter change", "DurationDays", "day"),
+        2563: ("Intensive ventilation duration", "Minute", "minute"),
+        2564: ("Fan level", "State", "none"),
+        2565: ("Requested ventilation mode", "State", "none"),
+    }
+    parameters = {
+        idx: {**param, "access": ["read"]}
+        for idx, param in data["parameters"].items()
+        if idx in SYSTEM_INFO_REGISTERS
+    }
+    for idx, (name, data_type, unit) in fields.items():
+        parameters[idx] = {
+            "name": name,
+            "display_name": name,
+            "data_type": data_type,
+            "unit": unit,
+            "access": ["read"],
+            "enabled": True,
+        }
+    parameters[2555]["choicelist_id"] = "State_on_off"
+    # A missing damper reading does not mean the bypass is closed.
+    parameters[2555]["missing_state"] = None
+    parameters[2565]["choices"] = {
+        "0": "Humidity protection",
+        "1": "Level 1",
+        "2": "Level 2",
+        "3": "Intensive ventilation",
+        "4": "Time program",
+    }
+    return {
+        "parameters": parameters,
+        "alarms": {},
+        "user_fields": list(fields),
+        "all_fields": list(parameters),
     }

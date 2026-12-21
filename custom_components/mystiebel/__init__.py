@@ -16,7 +16,7 @@ from .const import DOMAIN
 from .coordinator import DEVICE_TIME_REGISTER, MyStiebelCoordinator
 from .device_clock import setup_clock_sync
 from .mystiebel_auth import MyStiebelAuth
-from .parameters import load_parameters
+from .parameters import load_profile
 from .storage import CredentialStore
 from .websocket_client import setup_websocket_listener
 
@@ -191,7 +191,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     hass.data[DOMAIN][entry.entry_id] = coordinator
 
     language = hass.config.language
-    loaded_data = await hass.async_add_executor_job(load_parameters, language)
+    loaded_data = await hass.async_add_executor_job(load_profile, language, model)
 
     coordinator.parameters = loaded_data.get("parameters", {})
     coordinator.alarms = loaded_data.get("alarms", {})

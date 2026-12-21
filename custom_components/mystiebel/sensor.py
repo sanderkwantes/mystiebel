@@ -99,24 +99,25 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities):
             "{p1:06d}-{p2:06d}-{p3:06d}-{p4:06d}",
         )
     )
-    entities.append(
-        MyStiebelRuntimeSensor(coordinator, "runtime_compressor", 2449, 555)
-    )
-    entities.append(MyStiebelRuntimeSensor(coordinator, "runtime_heating", 2450, 558))
-    entities.append(
-        MyStiebelCalculatedSensor(
-            coordinator, "available_baths", "mdi:bathtub-outline", 2395, "bath_volume"
+    if {2449, 555}.issubset(fields_to_create):
+        entities.append(MyStiebelRuntimeSensor(coordinator, "runtime_compressor", 2449, 555))
+    if {2450, 558}.issubset(fields_to_create):
+        entities.append(MyStiebelRuntimeSensor(coordinator, "runtime_heating", 2450, 558))
+    if 2395 in fields_to_create:
+        entities.append(
+            MyStiebelCalculatedSensor(
+                coordinator, "available_baths", "mdi:bathtub-outline", 2395, "bath_volume"
+            )
         )
-    )
-    entities.append(
-        MyStiebelCalculatedSensor(
-            coordinator,
-            "available_shower_time",
-            "mdi:shower-head",
-            2395,
-            "shower_output",
+        entities.append(
+            MyStiebelCalculatedSensor(
+                coordinator,
+                "available_shower_time",
+                "mdi:shower-head",
+                2395,
+                "shower_output",
+            )
         )
-    )
 
     async_add_entities(entities)
 
@@ -308,7 +309,7 @@ class MyStiebelSensor(MyStiebelBaseEntity, SensorEntity):
         if register_index == DEVICE_TIME_REGISTER:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
             self._attr_entity_registry_enabled_default = True
-        elif register_index not in ESSENTIAL_SENSORS:
+        elif register_index not in ESSENTIAL_SENSORS and not param.get("enabled"):
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
             self._attr_entity_registry_enabled_default = False
         else:
