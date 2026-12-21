@@ -59,6 +59,7 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
         self._last_ha_update = datetime.now()
         self._stale_threshold = timedelta(seconds=60)  # Update HA at least every minute
 
+        self.planned_hot_water_end: datetime | None = None
         self.clock_advanced = False
         self._clock_seen = False
         self._last_clock: float | None = None
@@ -184,33 +185,31 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
     async def async_set_value(
         self, register_index: int, value: Any
     ) -> bool:
-        """Set a value via WebSocket."""
-        if self.ws and not self.ws.closed:
-            from .websocket_client import SET_VALUE_MSG
+        """Send a single register through the grouped write path."""
+        return await self.async_set_values({register_index: value})
 
-            message = SET_VALUE_MSG(
-                self.installation_id, self.client_id, register_index, value
-            )
-            _LOGGER.debug("Sending setValues message for register %d", register_index)
+    async def async_set_values(self, values: dict[int, Any]) -> bool:
+        """Submit related fields in a single setValues message."""
+        from .websocket_client import SET_VALUES_MSG
 
-            try:
-                await self.ws.send_json(message)
-                if register_index == DEVICE_TIME_REGISTER:
-                    # A local update would incorrectly count as a device tick.
-                    self._clock_pending_until = dt_util.utcnow() + timedelta(seconds=30)
-                    return True
-                # Optimistically update the local data
-                self.process_data_update(
-                    [{"registerIndex": register_index, "displayValue": value}]
-                )
-                return True
-            except Exception as e:
-                _LOGGER.error(
-                    "Failed to send value to register %d: %s",
-                    register_index,
-                    e,
-                )
-                return False
+        if not self.ws or self.ws.closed:
+            _LOGGER.error("WebSocket not available or closed. Cannot set values")
+            return False
 
-        _LOGGER.error("WebSocket not available or closed. Cannot set value")
-        return False
+        message = SET_VALUES_MSG(self.installation_id, self.client_id, values)
+        try:
+            await self.ws.send_json(message)
+        except Exception as err:
+            _LOGGER.error("Failed to send registers %s: %s", list(values), err)
+            return False
+
+        if DEVICE_TIME_REGISTER in values:
+            self._clock_pending_until = dt_util.utcnow() + timedelta(seconds=30)
+        # Only actual device readings may drive the clock and liveness sensors.
+        optimistic = [
+            field for field in message["params"]["fields"]
+            if field["registerIndex"] != DEVICE_TIME_REGISTER
+        ]
+        if optimistic:
+            self.process_data_update(optimistic)
+        return True

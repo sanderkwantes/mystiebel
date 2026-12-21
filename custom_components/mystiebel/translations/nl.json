@@ -44,6 +44,11 @@
         "name": "Tijd synchroniseren"
       }
     },
+    "datetime": {
+      "hot_water_plus_end": {
+        "name": "Eindtijd Warmwater Plus"
+      }
+    },
     "sensor": {
       "clock_drift": {
         "name": "Tijdsafwijking"

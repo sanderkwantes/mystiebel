@@ -7,6 +7,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN, ESSENTIAL_CONTROLS, EXCLUDED_INDIVIDUAL_SENSORS
+from .hot_water_plus import REQUEST, async_request
 from .sensor import MyStiebelBaseEntity
 
 _LOGGER = logging.getLogger(__name__)
@@ -63,7 +64,13 @@ class MyStiebelSwitch(MyStiebelBaseEntity, SwitchEntity):
             return False
 
     async def async_turn_on(self, **kwargs):
+        if self._register_index == REQUEST:
+            await async_request(self.coordinator, True)
+            return
         await self.coordinator.async_set_value(self._register_index, 1)
 
     async def async_turn_off(self, **kwargs):
+        if self._register_index == REQUEST:
+            await async_request(self.coordinator, False)
+            return
         await self.coordinator.async_set_value(self._register_index, 0)

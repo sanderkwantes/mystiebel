@@ -44,6 +44,11 @@
         "name": "Idő szinkronizálása"
       }
     },
+    "datetime": {
+      "hot_water_plus_end": {
+        "name": "Melegvíz Plus befejezési időpontja"
+      }
+    },
     "sensor": {
       "clock_drift": {
         "name": "Óraeltérés"

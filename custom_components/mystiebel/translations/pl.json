@@ -44,6 +44,11 @@
         "name": "Synchronizuj czas"
       }
     },
+    "datetime": {
+      "hot_water_plus_end": {
+        "name": "Czas zakończenia Ciepłej wody Plus"
+      }
+    },
     "sensor": {
       "clock_drift": {
         "name": "Odchylenie zegara"

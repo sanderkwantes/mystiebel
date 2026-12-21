@@ -44,6 +44,11 @@
         "name": "Synchroniser l’heure"
       }
     },
+    "datetime": {
+      "hot_water_plus_end": {
+        "name": "Heure de fin Eau chaude Plus"
+      }
+    },
     "sensor": {
       "clock_drift": {
         "name": "Écart horaire"

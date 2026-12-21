@@ -44,6 +44,11 @@
         "name": "Uhrzeit synchronisieren"
       }
     },
+    "datetime": {
+      "hot_water_plus_end": {
+        "name": "Warmwasser Plus Endzeit"
+      }
+    },
     "sensor": {
       "clock_drift": {
         "name": "Zeitabweichung"

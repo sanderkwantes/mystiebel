@@ -44,6 +44,11 @@
         "name": "Synchronizovat čas"
       }
     },
+    "datetime": {
+      "hot_water_plus_end": {
+        "name": "Čas ukončení Teplé vody Plus"
+      }
+    },
     "sensor": {
       "clock_drift": {
         "name": "Odchylka hodin"

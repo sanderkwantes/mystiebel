@@ -44,6 +44,11 @@
         "name": "Synchronize time"
       }
     },
+    "datetime": {
+      "hot_water_plus_end": {
+        "name": "Hot Water Plus end time"
+      }
+    },
     "sensor": {
       "clock_drift": {
         "name": "Clock drift"

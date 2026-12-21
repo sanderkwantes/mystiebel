@@ -397,8 +397,8 @@ def setup_websocket_listener(
     return client
 
 
-def SET_VALUE_MSG(
-    installation_id: str, client_id: str, register_index: int, value: Any
+def SET_VALUES_MSG(
+    installation_id: str, client_id: str, values: dict[int, Any]
 ) -> dict[str, Any]:
     """Create a setValues message.
 
@@ -412,7 +412,10 @@ def SET_VALUE_MSG(
             "installationId": installation_id,
             "UUID": client_id,
             "listenWithValuesChanged": True,
-            "fields": [{"registerIndex": register_index, "displayValue": value}],
+            "fields": [
+                {"registerIndex": register, "displayValue": value}
+                for register, value in values.items()
+            ],
         },
     }
 

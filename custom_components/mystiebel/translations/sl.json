@@ -44,6 +44,11 @@
         "name": "Sinhroniziraj čas"
       }
     },
+    "datetime": {
+      "hot_water_plus_end": {
+        "name": "Čas konca Tople vode Plus"
+      }
+    },
     "sensor": {
       "clock_drift": {
         "name": "Odstopanje ure"

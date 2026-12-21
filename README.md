@@ -86,6 +86,14 @@ On supported WWK devices, **Device time** and **Clock drift** show the reported 
 
 Automatic synchronization is **off by default**. Enable it per device in the integration options. At 04:15:00 local time, Home Assistant checks whether the clock is more than one minute ahead or behind. It skips automatic writes during Hot Water Plus. See [device clock behavior and simulation results](docs/device-clock.md).
 
+### Hot Water Plus
+
+Turn on **Hot Water Plus requested** to request 72 hours. To choose a different end time, set **Hot Water Plus end time** before switching on. Home Assistant keeps this one-time selection in memory until activation, reload or restart.
+
+During an active request, editing the date, hour or minute sends each change immediately. Switching off clears the request and its end time. The **Hot Water Plus** binary sensor reports whether the boiler is actually running this mode.
+
+If the date looks wrong, check the boiler’s system clock in the MyStiebel app. Hot Water Plus leaves that clock unchanged. See [clock handling and live test results](docs/issue-24-hot-water-plus.md).
+
 ### Time Schedules
 
 The integration creates 42 `time` entities to control the heating schedules.

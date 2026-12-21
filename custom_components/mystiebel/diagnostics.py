@@ -138,6 +138,15 @@ def _get_current_values(coordinator) -> dict[str, Any]:
     return current_values
 
 
+def _hot_water_plus_values(values: dict[str, Any]) -> dict[str, Any]:
+    """Keep raw WWK values, including zero, separate from the truncated sample."""
+    return {
+        key: values[key]
+        for key in ("2391", "2394", "2486", "2487", "2488", "2751", "2758")
+        if key in values
+    }
+
+
 def _get_alarms_info(coordinator) -> dict[str, Any]:
     """Extract alarm information from coordinator."""
     alarms_info = {}
@@ -232,6 +241,7 @@ async def async_get_config_entry_diagnostics(
         "parameters_count": len(parameters_info),
         "parameters_sample": dict(list(parameters_info.items())[:10]),  # First 10 parameters as sample
         "current_values_count": len(current_values),
+        "hot_water_plus": _hot_water_plus_values(current_values),
         "current_values_sample": dict(list(current_values.items())[:20]),  # First 20 values as sample
         "active_alarms_count": sum(1 for a in alarms_info.values() if a.get("active")),
         "alarms": alarms_info if alarms_info else "No alarms",
