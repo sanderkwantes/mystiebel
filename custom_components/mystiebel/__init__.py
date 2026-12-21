@@ -7,9 +7,11 @@ import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.helpers import aiohttp_client
+from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
-from .coordinator import MyStiebelCoordinator
+from .coordinator import DEVICE_TIME_REGISTER, MyStiebelCoordinator
+from .device_clock import setup_clock_sync
 from .mystiebel_auth import MyStiebelAuth
 from .parameters import load_parameters
 from .storage import CredentialStore
@@ -17,7 +19,7 @@ from .websocket_client import setup_websocket_listener
 
 _LOGGER = logging.getLogger(__name__)
 
-PLATFORMS = ["binary_sensor", "number", "select", "sensor", "switch", "time"]
+PLATFORMS = ["binary_sensor", "button", "number", "select", "sensor", "switch", "time"]
 
 SERVICE_RESTART_CONNECTION = "restart_connection"
 SERVICE_RESTART_CONNECTION_SCHEMA = vol.Schema(
@@ -138,6 +140,25 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator.alarms = loaded_data.get("alarms", {})
     coordinator.active_fields = list(coordinator.parameters.keys())
 
+    # Preserve the clock's entity ID and any explicit user disablement.
+    registry = er.async_get(hass)
+    clock_id = f"{DOMAIN}_{installation_id}_{DEVICE_TIME_REGISTER}"
+
+    def migrate_clock(entity: er.RegistryEntry):
+        if entity.platform != DOMAIN or entity.domain != "sensor":
+            return None
+        updates = {}
+        if entity.unique_id == f"{DOMAIN}_{DEVICE_TIME_REGISTER}":
+            if registry.async_get_entity_id("sensor", DOMAIN, clock_id):
+                return None
+            updates["new_unique_id"] = clock_id
+        elif entity.unique_id != clock_id:
+            return None
+        if entity.disabled_by == er.RegistryEntryDisabler.INTEGRATION:
+            updates["disabled_by"] = None
+        return updates or None
+
+    await er.async_migrate_entries(hass, entry.entry_id, migrate_clock)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Start WebSocket listener and store reference for cleanup
@@ -145,6 +166,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass, session, coordinator, auth, coordinator.active_fields
     )
     coordinator.websocket_client = websocket_client
+    setup_clock_sync(hass, entry, coordinator)
 
     if not hass.services.has_service(DOMAIN, SERVICE_RESTART_CONNECTION):
 

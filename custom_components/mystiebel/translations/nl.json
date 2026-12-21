@@ -32,13 +32,22 @@
         "title": "MyStiebel Opties",
         "data": {
           "bath_volume": "Gemiddeld badvolume (Liters)",
+          "auto_sync_clock": "Toesteltijd dagelijks om 04:15:00 synchroniseren bij meer dan 1 minuut afwijking",
           "shower_output": "Gemiddeld douchedebiet (Liters per minuut)"
         }
       }
     }
   },
   "entity": {
+    "button": {
+      "sync_clock": {
+        "name": "Tijd synchroniseren"
+      }
+    },
     "sensor": {
+      "clock_drift": {
+        "name": "Tijdsafwijking"
+      },
       "alarm_description": {
         "name": "Actuele Fout Omschrijving",
         "state": {

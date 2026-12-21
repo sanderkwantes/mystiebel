@@ -80,6 +80,12 @@ You can configure the values for the calculated sensors (Available Baths and Sho
 2.  Find the MyStiebel integration and click the **"CONFIGURE"** button.
 3.  Set your average volume for a bath and output for a shower. The integration will automatically reload with the new values.
 
+### Device clock
+
+On supported WWK devices, **Device time** and **Clock drift** show the reported local clock and its difference from Home Assistant in minutes. Positive values mean the device is ahead. Use **Synchronize time** for a manual correction after a fresh clock update arrives.
+
+Automatic synchronization is **off by default**. Enable it per device in the integration options. At 04:15:00 local time, Home Assistant checks whether the clock is more than one minute ahead or behind. It skips automatic writes during Hot Water Plus. See [device clock behavior and simulation results](docs/device-clock.md).
+
 ### Time Schedules
 
 The integration creates 42 `time` entities to control the heating schedules.

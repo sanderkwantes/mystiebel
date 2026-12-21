@@ -32,13 +32,22 @@
         "title": "Možnosti MyStiebel",
         "data": {
           "bath_volume": "Povprečna prostornina kopeli (Litrov)",
+          "auto_sync_clock": "Sinhroniziraj vsak dan ob 04:15:00, če odstopanje presega 1 minuto",
           "shower_output": "Povprečni pretok tuša (Litrov na minuto)"
         }
       }
     }
   },
   "entity": {
+    "button": {
+      "sync_clock": {
+        "name": "Sinhroniziraj čas"
+      }
+    },
     "sensor": {
+      "clock_drift": {
+        "name": "Odstopanje ure"
+      },
       "alarm_description": {
         "name": "Trenutna Napaka",
         "state": {

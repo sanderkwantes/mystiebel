@@ -32,13 +32,22 @@
         "title": "MyStiebel Options",
         "data": {
           "bath_volume": "Average bath volume (Liters)",
+          "auto_sync_clock": "Sync device time daily at 04:15:00 if off by more than 1 minute",
           "shower_output": "Average shower output (Liters per minute)"
         }
       }
     }
   },
   "entity": {
+    "button": {
+      "sync_clock": {
+        "name": "Synchronize time"
+      }
+    },
     "sensor": {
+      "clock_drift": {
+        "name": "Clock drift"
+      },
       "alarm_description": {
         "name": "Current Error",
         "state": {

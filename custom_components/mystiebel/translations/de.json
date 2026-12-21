@@ -32,13 +32,22 @@
         "title": "MyStiebel Optionen",
         "data": {
           "bath_volume": "Durchschnittliches Wannenvolumen (Liter)",
+          "auto_sync_clock": "Gerätezeit täglich um 04:15:00 bei mehr als 1 Minute Abweichung synchronisieren",
           "shower_output": "Durchschnittliche Duschleistung (Liter pro Minute)"
         }
       }
     }
   },
   "entity": {
+    "button": {
+      "sync_clock": {
+        "name": "Uhrzeit synchronisieren"
+      }
+    },
     "sensor": {
+      "clock_drift": {
+        "name": "Zeitabweichung"
+      },
       "alarm_description": {
         "name": "Aktueller Fehler"
       },

@@ -32,13 +32,22 @@
         "title": "Options de MyStiebel",
         "data": {
           "bath_volume": "Volume moyen d'un bain (Litres)",
+          "auto_sync_clock": "Synchroniser chaque jour à 04:15:00 si l’écart dépasse 1 minute",
           "shower_output": "Débit moyen de la douche (Litres par minute)"
         }
       }
     }
   },
   "entity": {
+    "button": {
+      "sync_clock": {
+        "name": "Synchroniser l’heure"
+      }
+    },
     "sensor": {
+      "clock_drift": {
+        "name": "Écart horaire"
+      },
       "alarm_description": {
         "name": "Erreur Actuelle",
         "state": {

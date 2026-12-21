@@ -7,10 +7,12 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
+from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
+DEVICE_TIME_REGISTER = 2391
 
 
 class MyStiebelCoordinator(DataUpdateCoordinator):
@@ -57,6 +59,43 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
         self._last_ha_update = datetime.now()
         self._stale_threshold = timedelta(seconds=60)  # Update HA at least every minute
 
+        self.clock_advanced = False
+        self._clock_seen = False
+        self._last_clock: float | None = None
+        self._device_time_changed = dt_util.utcnow()
+        self._clock_pending_until: datetime | None = None
+
+    @property
+    def clock_write_pending(self) -> bool:
+        return (
+            self._clock_pending_until is not None
+            and dt_util.utcnow() < self._clock_pending_until
+        )
+
+    @property
+    def device_time_observed(self) -> datetime:
+        """HA minute corresponding to the last change of the WWK clock."""
+        return self._device_time_changed.replace(second=0, microsecond=0)
+
+    @property
+    def device_online(self) -> bool:
+        return dt_util.utcnow() - self._device_time_changed < timedelta(minutes=10)
+
+    def _observe_clock(self, value: Any) -> None:
+        """Require two distinct readings on the current connection."""
+        try:
+            seconds = float(value)
+        except (ValueError, TypeError):
+            return
+        if not seconds.is_integer() or seconds <= 0 or seconds == 1451602800:
+            return
+        if self._clock_seen and seconds != self._last_clock:
+            self.clock_advanced = True
+            self._device_time_changed = dt_util.utcnow()
+            self._clock_pending_until = None
+        self._last_clock = seconds
+        self._clock_seen = True
+
     async def _async_update_data(self) -> dict[int, Any]:
         """Fetch fresh data from the MyStiebel WebSocket or return last snapshot."""
         async with self._data_lock:
@@ -89,6 +128,8 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
                     register = update.get("registerIndex")
                     value = update.get("displayValue")
                     if register is not None:
+                        if register == DEVICE_TIME_REGISTER:
+                            self._observe_clock(value)
                         # Check if value actually changed
                         if self.data.get(register) != value:
                             self.data[register] = value
@@ -131,6 +172,9 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
 
     def set_websocket(self, ws: Any) -> None:
         """Set the WebSocket connection."""
+        if self.ws is not ws:
+            self.clock_advanced = False
+            self._clock_seen = False
         self.ws = ws
 
     def set_token(self, token: str):
@@ -151,6 +195,10 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
 
             try:
                 await self.ws.send_json(message)
+                if register_index == DEVICE_TIME_REGISTER:
+                    # A local update would incorrectly count as a device tick.
+                    self._clock_pending_until = dt_util.utcnow() + timedelta(seconds=30)
+                    return True
                 # Optimistically update the local data
                 self.process_data_update(
                     [{"registerIndex": register_index, "displayValue": value}]

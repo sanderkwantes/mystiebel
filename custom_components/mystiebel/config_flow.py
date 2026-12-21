@@ -12,6 +12,7 @@ from homeassistant.data_entry_flow import FlowResult
 from homeassistant.helpers import aiohttp_client
 
 from .const import DOMAIN
+from .device_clock import AUTO_SYNC, supports_sync
 from .mystiebel_auth import MyStiebelAuth
 from .storage import CredentialStore
 
@@ -152,4 +153,9 @@ class MyStiebelOptionsFlowHandler(config_entries.OptionsFlow):
                 ): vol.All(vol.Coerce(int), vol.Range(min=1)),
             }
         )
+        coordinator = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
+        if supports_sync(coordinator):
+            data_schema = data_schema.extend(
+                {vol.Optional(AUTO_SYNC, default=options.get(AUTO_SYNC, False)): bool}
+            )
         return self.async_show_form(step_id="init", data_schema=data_schema)

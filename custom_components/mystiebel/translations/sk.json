@@ -32,13 +32,22 @@
         "title": "Možnosti MyStiebel",
         "data": {
           "bath_volume": "Priemerný objem kúpeľa (Litre)",
+          "auto_sync_clock": "Synchronizovať denne o 04:15:00 pri odchýlke väčšej ako 1 minúta",
           "shower_output": "Priemerný prietok sprchy (Litre za minútu)"
         }
       }
     }
   },
   "entity": {
+    "button": {
+      "sync_clock": {
+        "name": "Synchronizovať čas"
+      }
+    },
     "sensor": {
+      "clock_drift": {
+        "name": "Odchýlka hodín"
+      },
       "alarm_description": {
         "name": "Aktuálna Chyba",
         "state": {

@@ -32,13 +32,22 @@
         "title": "Opcje MyStiebel",
         "data": {
           "bath_volume": "Średnia objętość kąpieli (Litry)",
+          "auto_sync_clock": "Synchronizuj codziennie o 04:15:00, jeśli różnica przekracza 1 minutę",
           "shower_output": "Średni wydatek prysznica (Litry na minutę)"
         }
       }
     }
   },
   "entity": {
+    "button": {
+      "sync_clock": {
+        "name": "Synchronizuj czas"
+      }
+    },
     "sensor": {
+      "clock_drift": {
+        "name": "Odchylenie zegara"
+      },
       "alarm_description": {
         "name": "Aktualny Błąd",
         "state": {

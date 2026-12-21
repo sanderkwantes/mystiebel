@@ -32,13 +32,22 @@
         "title": "Opzioni MyStiebel",
         "data": {
           "bath_volume": "Volume medio vasca (Litri)",
+          "auto_sync_clock": "Sincronizza ogni giorno alle 04:15:00 se lo scarto supera 1 minuto",
           "shower_output": "Portata media doccia (Litri al minuto)"
         }
       }
     }
   },
   "entity": {
+    "button": {
+      "sync_clock": {
+        "name": "Sincronizza ora"
+      }
+    },
     "sensor": {
+      "clock_drift": {
+        "name": "Scarto orario"
+      },
       "alarm_description": {
         "name": "Errore Corrente",
         "state": {

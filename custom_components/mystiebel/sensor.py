@@ -19,6 +19,8 @@ from .const import (
     STATE_CLASS_MAP,
     UNIT_MAP,
 )
+from .coordinator import DEVICE_TIME_REGISTER
+from .device_clock import device_time, drift_minutes
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +56,9 @@ async def async_setup_entry(hass: HomeAssistant, entry, async_add_entities):
                 is_control_entity = True
         if not is_control_entity and param.get("choicelist_id") != "State_on_off":
             entities.append(MyStiebelSensor(coordinator, idx, param))
+
+    if DEVICE_TIME_REGISTER in fields_to_create:
+        entities.append(ClockDriftSensor(coordinator))
 
     if 87 in fields_to_create:
         entities.append(MyStiebelAlarmSensor(coordinator, alarms_map))
@@ -256,6 +261,24 @@ class MyStiebelAlarmSensor(MyStiebelBaseEntity, SensorEntity):
         self.async_write_ha_state()
 
 
+class ClockDriftSensor(MyStiebelBaseEntity, SensorEntity):
+    """Signed device clock offset in minutes."""
+
+    _attr_has_entity_name = True
+    _attr_translation_key = "clock_drift"
+    _attr_native_unit_of_measurement = "min"
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = "mdi:clock-alert-outline"
+
+    def __init__(self, coordinator):
+        super().__init__(coordinator)
+        self._attr_unique_id = f"mystiebel_{coordinator.installation_id}_clock_drift"
+
+    @property
+    def native_value(self):
+        return drift_minutes(self.coordinator)
+
+
 class MyStiebelSensor(MyStiebelBaseEntity, SensorEntity):
     def __init__(self, coordinator, register_index, param) -> None:
         super().__init__(coordinator, param)
@@ -282,7 +305,11 @@ class MyStiebelSensor(MyStiebelBaseEntity, SensorEntity):
         self._attr_state_class = STATE_CLASS_MAP.get(data_type)
         if param.get("choices"):
             self._attr_state_class = None
-        if register_index not in ESSENTIAL_SENSORS:
+        if register_index == DEVICE_TIME_REGISTER:
+            self._attr_unique_id = f"mystiebel_{coordinator.installation_id}_{register_index}"
+            self._attr_entity_category = EntityCategory.DIAGNOSTIC
+            self._attr_entity_registry_enabled_default = True
+        elif register_index not in ESSENTIAL_SENSORS:
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
             self._attr_entity_registry_enabled_default = False
         else:
@@ -297,6 +324,8 @@ class MyStiebelSensor(MyStiebelBaseEntity, SensorEntity):
         value = self.coordinator.data.get(self._register_index)
         if value is None:
             return None
+        if self._register_index == DEVICE_TIME_REGISTER:
+            return device_time(self.coordinator)
         if self.device_class == SensorDeviceClass.TIMESTAMP:
             try:
                 ts = float(value)
