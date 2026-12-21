@@ -114,7 +114,7 @@ class MyStiebelTimeEntity(MyStiebelBaseEntity, TimeEntity):
         self._time_type = time_type
 
         type_name = "Start Time" if time_type == "start" else "End Time"
-        self._attr_unique_id = f"mystiebel_{register_index}_{time_type}"
+        self._attr_unique_id = f"mystiebel_{coordinator.installation_id}_{register_index}_{time_type}"
         self._attr_name = f"{param.get('display_name')} {type_name}"
         self._attr_icon = "mdi:clock-start" if time_type == "start" else "mdi:clock-end"
 
@@ -176,7 +176,7 @@ class MyStiebelHygieneTimeEntity(CoordinatorEntity, TimeEntity):
         self._hour_register = 2483  # Hours parameter
         self._minute_register = 2477  # Minutes parameter
 
-        self._attr_unique_id = "mystiebel_hygiene_start_time"
+        self._attr_unique_id = f"mystiebel_{coordinator.installation_id}_hygiene_start_time"
         self._attr_name = "Weekly hygiene program start time"
         self._attr_icon = "mdi:clock-check"
         self._attr_entity_category = EntityCategory.CONFIG

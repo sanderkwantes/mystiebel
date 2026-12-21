@@ -46,7 +46,7 @@ class MyStiebelSwitch(MyStiebelBaseEntity, SwitchEntity):
     def __init__(self, coordinator, register_index, param) -> None:
         super().__init__(coordinator, param)
         self._register_index = register_index
-        self._attr_unique_id = f"mystiebel_{register_index}_switch"
+        self._attr_unique_id = f"mystiebel_{coordinator.installation_id}_{register_index}_switch"
         self._attr_name = param.get("display_name")
         self._attr_icon = "mdi:toggle-switch"
         self._attr_entity_category = EntityCategory.CONFIG

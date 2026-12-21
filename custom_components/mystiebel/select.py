@@ -48,7 +48,7 @@ class MyStiebelSelect(MyStiebelBaseEntity, SelectEntity):
         super().__init__(coordinator, param)
         self._register_index = register_index
         self._param = param
-        self._attr_unique_id = f"mystiebel_{register_index}_select"
+        self._attr_unique_id = f"mystiebel_{coordinator.installation_id}_{register_index}_select"
         self._attr_name = param.get("display_name")
         self._attr_icon = "mdi:form-dropdown"
         self._attr_options = list(param.get("choices", {}).values())

@@ -284,7 +284,7 @@ class MyStiebelSensor(MyStiebelBaseEntity, SensorEntity):
         super().__init__(coordinator, param)
         self._register_index = register_index
         self._param = param
-        self._attr_unique_id = f"mystiebel_{register_index}"
+        self._attr_unique_id = f"mystiebel_{coordinator.installation_id}_{register_index}"
         self._attr_name = param.get("display_name")
         unit, data_type = normalize_unit(param.get("unit")), param.get("data_type")
         if unit is None:
@@ -306,7 +306,6 @@ class MyStiebelSensor(MyStiebelBaseEntity, SensorEntity):
         if param.get("choices"):
             self._attr_state_class = None
         if register_index == DEVICE_TIME_REGISTER:
-            self._attr_unique_id = f"mystiebel_{coordinator.installation_id}_{register_index}"
             self._attr_entity_category = EntityCategory.DIAGNOSTIC
             self._attr_entity_registry_enabled_default = True
         elif register_index not in ESSENTIAL_SENSORS:

@@ -56,12 +56,13 @@ class MyStiebelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                 await auth.authenticate()
                 installations_data = await auth.get_installations()
 
+                self.installations.clear()
                 for inst in installations_data.get("items", []):
                     profile = inst.get("profile", {})
                     location = inst.get("location", {})
                     device_name = (
                         f"{profile.get('name', 'Unknown')} in "
-                        f"{location.get('city', 'Unknown')}"
+                        f"{location.get('city', 'Unknown')} ({inst['id']})"
                     )
                     self.installations[device_name] = inst
 

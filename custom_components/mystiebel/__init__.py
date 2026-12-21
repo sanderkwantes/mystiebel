@@ -1,6 +1,7 @@
 """Integration for MyStiebel devices."""
 
 import logging
+import re
 import uuid
 
 import aiohttp
@@ -59,6 +60,43 @@ async def _fetch_installations(auth: MyStiebelAuth) -> dict:
         TimeoutError,
     ) as err:
         raise ConfigEntryNotReady("Cannot reach MyStiebel") from err
+
+
+async def _migrate_unique_ids(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Scope legacy register IDs to their installation, retaining entity IDs."""
+    registry = er.async_get(hass)
+    installation_id = entry.data["installation_id"]
+
+    def migrate(entity: er.RegistryEntry):
+        # Respect user-disabled entities when exposing the previously hidden clock.
+        clock_id = f"{DOMAIN}_{installation_id}_{DEVICE_TIME_REGISTER}"
+        if (
+            entity.platform == DOMAIN
+            and entity.domain == "sensor"
+            and entity.unique_id == clock_id
+            and entity.disabled_by == er.RegistryEntryDisabler.INTEGRATION
+        ):
+            return {"disabled_by": None}
+        if entity.platform != DOMAIN or not re.fullmatch(
+            r"mystiebel_(?:[0-9]+(?:_(?:switch|number|select|start|end))?|hygiene_start_time)",
+            entity.unique_id,
+        ):
+            return None
+        suffix = entity.unique_id.removeprefix("mystiebel_")
+        unique_id = f"mystiebel_{installation_id}_{suffix}"
+        if registry.async_get_entity_id(entity.domain, DOMAIN, unique_id):
+            _LOGGER.warning("Skipping duplicate registry entry %s", entity.entity_id)
+            return None
+        updates = {"new_unique_id": unique_id}
+        if (
+            unique_id == clock_id
+            and entity.domain == "sensor"
+            and entity.disabled_by == er.RegistryEntryDisabler.INTEGRATION
+        ):
+            updates["disabled_by"] = None
+        return updates
+
+    await er.async_migrate_entries(hass, entry.entry_id, migrate)
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -159,25 +197,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator.alarms = loaded_data.get("alarms", {})
     coordinator.active_fields = list(coordinator.parameters.keys())
 
-    # Preserve the clock's entity ID and any explicit user disablement.
-    registry = er.async_get(hass)
-    clock_id = f"{DOMAIN}_{installation_id}_{DEVICE_TIME_REGISTER}"
-
-    def migrate_clock(entity: er.RegistryEntry):
-        if entity.platform != DOMAIN or entity.domain != "sensor":
-            return None
-        updates = {}
-        if entity.unique_id == f"{DOMAIN}_{DEVICE_TIME_REGISTER}":
-            if registry.async_get_entity_id("sensor", DOMAIN, clock_id):
-                return None
-            updates["new_unique_id"] = clock_id
-        elif entity.unique_id != clock_id:
-            return None
-        if entity.disabled_by == er.RegistryEntryDisabler.INTEGRATION:
-            updates["disabled_by"] = None
-        return updates or None
-
-    await er.async_migrate_entries(hass, entry.entry_id, migrate_clock)
+    await _migrate_unique_ids(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
     # Start WebSocket listener and store reference for cleanup

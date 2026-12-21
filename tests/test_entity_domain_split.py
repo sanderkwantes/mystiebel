@@ -156,3 +156,25 @@ async def test_excluded_register_claimed_by_nobody():
         e._register_index for e in binary_sensors + sensors if hasattr(e, "_register_index")
     }
     assert excluded_idx not in claimed_indexes
+
+
+async def test_real_profiles_have_disjoint_ids():
+    from custom_components.mystiebel import time
+    from custom_components.mystiebel.parameters import load_parameters
+
+    async def collect_ids(installation_id):
+        c = FakeCoordinator(load_parameters("en")["parameters"])
+        c.installation_id = installation_id
+        hass = FakeHass(c)
+        entities = [
+            *await _collect(binary_sensor, hass),
+            *await _collect(sensor, hass),
+            *switch._setup_switch_entities(c),
+            *select._setup_select_entities(c),
+            *number._setup_number_entities(c),
+            *time._setup_time_entities(c),
+            time.MyStiebelHygieneTimeEntity(c),
+        ]
+        return {entity.unique_id for entity in entities}
+
+    assert (await collect_ids("101")).isdisjoint(await collect_ids("102"))

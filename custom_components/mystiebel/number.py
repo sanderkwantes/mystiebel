@@ -57,7 +57,7 @@ class MyStiebelNumber(MyStiebelBaseEntity, NumberEntity):
         super().__init__(coordinator, param)
         self._register_index = register_index
         self._param = param
-        self._attr_unique_id = f"mystiebel_{register_index}_number"
+        self._attr_unique_id = f"mystiebel_{coordinator.installation_id}_{register_index}_number"
         self._attr_name = param.get("display_name")
         self._attr_mode = NumberMode.BOX
         self._attr_native_min_value, self._attr_native_max_value = (

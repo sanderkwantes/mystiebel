@@ -61,7 +61,7 @@ Configuration is done entirely through the Home Assistant UI.
 5.  **Step 2: Device Selection:** The integration will connect to your account and discover your device(s). Select the specific device you want to add from the dropdown menu.
 6.  Click **"SUBMIT"**.
 
-The integration will be set up, and a new device with all its entities will be added to Home Assistant. You can repeat this process to add other devices from your account.
+The integration will be set up, and a new device with all its entities will be added to Home Assistant. Repeat these steps for each device. If two devices have the same model and city, use the installation ID in parentheses to tell them apart. See [multiple installations and existing entity IDs](docs/issue-20-multiple-installations.md).
 
 ## Post-Installation Usage
 
