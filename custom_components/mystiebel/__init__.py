@@ -20,8 +20,9 @@ from .const import DOMAIN
 from .coordinator import DEVICE_TIME_REGISTER, MyStiebelCoordinator
 from .device_clock import setup_clock_sync
 from .mystiebel_auth import MyStiebelAuth
-from .parameters import load_profile
+from .parameters import is_ventilation_profile, load_profile
 from .storage import CredentialStore
+from .ventilation import ENABLE_VENTILATION, VentilationControl
 from .websocket_client import setup_websocket_listener
 
 _LOGGER = logging.getLogger(__name__)
@@ -189,6 +190,10 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     coordinator.parameters = loaded_data.get("parameters", {})
     coordinator.alarms = loaded_data.get("alarms", {})
     coordinator.active_fields = list(coordinator.parameters.keys())
+
+    if is_ventilation_profile(model) and options.get(ENABLE_VENTILATION) is True:
+        coordinator.ventilation = VentilationControl(coordinator)
+        entry.async_on_unload(coordinator.ventilation.close)
 
     await _migrate_unique_ids(hass, entry)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)

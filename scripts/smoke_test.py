@@ -86,10 +86,15 @@ async def check_device_clock(hass, coordinator, entries):
     print("PASS simulated clock sync")
 
 
-async def check_ventilation(hass, coordinator, entries, flow):
-    """Check that the ventilation profile only provides readings."""
-    assert flow["type"] == FlowResultType.ABORT
-    assert flow["reason"] == "read_only_ventilation"
+async def check_ventilation(hass, entry, entries, flow):
+    """Exercise ventilation options and the select service with a fake cloud."""
+    from custom_components.mystiebel.const import DOMAIN
+    from custom_components.mystiebel.ventilation import ENABLE_VENTILATION
+
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    assert flow["type"] == FlowResultType.FORM
+    assert flow["data_schema"]({}) == {ENABLE_VENTILATION: False}
+    assert coordinator.ventilation is None
     assert len(entries) == 12
     assert {e.domain for e in entries} == {"sensor", "binary_sensor"}
     assert all(p["access"] == ["read"] for p in coordinator.parameters.values())
@@ -109,6 +114,42 @@ async def check_ventilation(hass, coordinator, entries, flow):
     assert float(hass.states.get(entities["mystiebel_3_2564"]).state) == 1
     assert hass.states.get(entities["mystiebel_3_2565"]).state == "Time program"
     print("PASS read-only LWZx80 options, availability and ventilation readings")
+
+    await hass.config_entries.options.async_configure(
+        flow["flow_id"], user_input={ENABLE_VENTILATION: True}
+    )
+    await hass.async_block_till_done()
+    coordinator = hass.data[DOMAIN][entry.entry_id]
+    request = coordinator.websocket_client.async_request
+    request.assert_not_awaited()
+    request.return_value = [{"registerIndex": 2565}]
+    coordinator.async_set_updated_data({2565: 4, 2564: 1})
+    registry = er.async_get(hass)
+    select = registry.async_get_entity_id("select", DOMAIN, "mystiebel_3_2565_select")
+    assert hass.states.get(select).state == "Time program"
+    await hass.services.async_call(
+        "select", "select_option", {"entity_id": select, "option": "Level 2"}, blocking=True
+    )
+    request.assert_awaited_once()
+    assert request.call_args.args[0]["params"]["fields"] == [
+        {"registerIndex": 2565, "displayValue": 2}
+    ]
+    assert hass.states.get(select).state == "Time program"
+    coordinator.process_data_update([{"registerIndex": 2565, "displayValue": 2}])
+    await hass.async_block_till_done()
+    assert hass.states.get(select).state == "Level 2"
+    assert hass.states.get(entities["mystiebel_3_2565"]).state == "Level 2"
+    assert float(hass.states.get(entities["mystiebel_3_2564"]).state) == 1
+    flow = await hass.config_entries.options.async_init(entry.entry_id)
+    assert flow["data_schema"]({}) == {ENABLE_VENTILATION: True}
+    await hass.config_entries.options.async_configure(
+        flow["flow_id"], user_input={ENABLE_VENTILATION: False}
+    )
+    await hass.async_block_till_done()
+    assert coordinator.ventilation.blocked
+    assert hass.data[DOMAIN][entry.entry_id].ventilation is None
+    assert hass.states.get(select) is None or hass.states.get(select).state == "unavailable"
+    print("PASS LWZx80 opt-in, mode selection, independent sensor and opt-out")
 
 
 async def main(path):
@@ -187,9 +228,7 @@ async def check_installations(hass):
             assert set(entry.data) == {"installation_id", "credential_id"}
             flow = await hass.config_entries.options.async_init(entry.entry_id)
             if item["profile"]["name"] == "LWZx80":
-                await check_ventilation(
-                    hass, hass.data[m.DOMAIN][entry.entry_id], entries, flow
-                )
+                await check_ventilation(hass, entry, entries, flow)
                 continue
             assert len(entries) == 204
             assert flow["type"] == FlowResultType.FORM

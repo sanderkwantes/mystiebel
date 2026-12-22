@@ -2,7 +2,7 @@
   "domain": "mystiebel",
   "name": "MyStiebel",
   "config_flow": true,
-  "version": "1.3.0",
+  "version": "1.4.0b1",
   "integration_type": "device",
   "documentation": "https://www.github.com/sanderkwantes/mystiebel",
   "issue_tracker": "https://github.com/sanderkwantes/mystiebel/issues",

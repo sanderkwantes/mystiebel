@@ -9,7 +9,7 @@ Keep the full file private. Home Assistant adds system information and installed
 
 ## Reading the report
 
-- **Profile** identifies the WWK family, read-only LWZx80 support or an unrecognised profile using the WWK fallback. The fallback describes the selected parameter list. Home Assistant may show WWK controls for an unknown model. Leave those controls untouched until compatibility is confirmed.
+- **Profile** identifies the WWK family, LWZx80 support (`supported_read_only`, `beta_control_enabled` or `control_blocked`) or an unrecognised profile using the WWK fallback. The fallback describes the selected parameter list. Home Assistant may show WWK controls for an unknown model. Leave those controls untouched until compatibility is confirmed.
 - **Firmware** shows controller and Wi-Fi adapter versions when all four components of each version are available.
 - **Entities** counts registered and enabled entities for this installation. Enabled controls include buttons. Writable register metadata describes the selected parameter list, independently of enabled entities.
 - **Registers** lists requested numbers, numbers received with a non-null value, requested numbers still missing and unexpected numbers. Zero counts as a reading. A missing register may simply have no data yet. Check the snapshot count and WebSocket status before drawing conclusions.

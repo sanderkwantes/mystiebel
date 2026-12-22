@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.4.0b1 — 2026-12-22
+
+- **VRC-W 450 Premium (#19)** — Optional ventilation mode control for LWZx80 units. Off by default. All five modes use register 2565. Failed or unconfirmed changes block further commands until reload. Tested with simulated data only. Thanks to @aureliencrespo41-bit for the register mapping and reference implementation.
+
 ## 1.3.0 — 2026-12-22
 
 ### What’s new

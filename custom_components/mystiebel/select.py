@@ -8,6 +8,7 @@ from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN, ESSENTIAL_CONTROLS, EXCLUDED_INDIVIDUAL_SENSORS
 from .sensor import MyStiebelBaseEntity
+from .ventilation import MODE
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -32,6 +33,9 @@ def _setup_select_entities(coordinator):
             and idx != 2480
         ):
             selects.append(MyStiebelSelect(coordinator, idx, param))
+    if getattr(coordinator, "ventilation", None) is not None:
+        param = {**coordinator.parameters[MODE], "display_name": "Ventilation mode"}
+        selects.append(VentilationModeSelect(coordinator, MODE, param))
     return selects
 
 
@@ -77,3 +81,17 @@ class MyStiebelSelect(MyStiebelBaseEntity, SelectEntity):
             await self.coordinator.async_set_value(
                 self._register_index, int(key_to_set)
             )
+
+
+class VentilationModeSelect(MyStiebelSelect):
+    """Expose the requested mode only after explicit opt-in."""
+
+    _attr_entity_registry_enabled_default = True
+
+    @property
+    def available(self):
+        return super().available and not self.coordinator.ventilation.blocked
+
+    async def async_select_option(self, option: str) -> None:
+        mode = int(self._value_to_key_map[option])
+        await self.coordinator.ventilation.async_set_mode(mode)

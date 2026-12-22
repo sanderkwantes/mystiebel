@@ -103,8 +103,7 @@ class FakeClosingWebSocket(FakeWebSocket):
 
 
 async def test_handle_text_message_login_failure_invalidates_token_and_closes_ws():
-    client = WebSocketClient.__new__(WebSocketClient)
-    client.auth = FakeAuth()
+    client = WebSocketClient(None, None, FakeCoordinator(), FakeAuth(), [])
     ws = FakeClosingWebSocket()
 
     await client._handle_text_message(

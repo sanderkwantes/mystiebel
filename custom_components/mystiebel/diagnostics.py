@@ -86,6 +86,9 @@ async def async_get_config_entry_diagnostics(
 
     data = coordinator.data
     profile = _profile(coordinator.model or "")
+    control = getattr(coordinator, "ventilation", None)
+    if profile["family"] == "LWZx80" and control is not None:
+        profile["status"] = "control_blocked" if control.blocked else "beta_control_enabled"
     registers = client.observations.report()
     registers["counts"] = {
         key: len(registers[key])

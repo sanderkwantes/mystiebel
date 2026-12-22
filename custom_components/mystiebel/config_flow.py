@@ -17,6 +17,7 @@ from .device_clock import AUTO_SYNC, supports_sync
 from .mystiebel_auth import MyStiebelAuth
 from .parameters import is_ventilation_profile
 from .storage import CredentialStore
+from .ventilation import ENABLE_VENTILATION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -144,7 +145,15 @@ class MyStiebelOptionsFlowHandler(config_entries.OptionsFlow):
         """Manage the options."""
         coordinator = self.hass.data.get(DOMAIN, {}).get(self.config_entry.entry_id)
         if coordinator and is_ventilation_profile(coordinator.model):
-            return self.async_abort(reason="read_only_ventilation")
+            if user_input is not None:
+                return self.async_create_entry(
+                    title="", data={ENABLE_VENTILATION: user_input.get(ENABLE_VENTILATION) is True}
+                )
+            enabled = self.config_entry.options.get(ENABLE_VENTILATION, False)
+            return self.async_show_form(
+                step_id="init",
+                data_schema=vol.Schema({vol.Optional(ENABLE_VENTILATION, default=enabled): bool}),
+            )
         if user_input is not None:
             return self.async_create_entry(title="", data=user_input)
 

@@ -14,6 +14,7 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
+from .parameters import is_ventilation_profile
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -74,6 +75,7 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
         self.client_id = client_id
         self.device_name = device_name
         self.model = model
+        self.ventilation = None
         self.sw_version = sw_version
         self.mac_address = mac_address
         self.bath_volume = bath_volume
@@ -252,6 +254,10 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
 
     async def async_set_values(self, values: dict[int, Any]) -> bool:
         """Submit related fields in a single setValues message."""
+        # Ventilation writes must go through the guarded mode control.
+        if is_ventilation_profile(getattr(self, "model", "")):
+            return False
+
         from .websocket_client import SET_VALUES_MSG
 
         if not self.ws or self.ws.closed:

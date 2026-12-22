@@ -28,13 +28,11 @@
     }
   },
   "options": {
-    "abort": {
-      "read_only_ventilation": "This ventilation unit is read-only and has no configurable options."
-    },
     "step": {
       "init": {
         "title": "MyStiebel Options",
         "data": {
+          "enable_ventilation_control": "Enable ventilation mode control (beta)",
           "bath_volume": "Average bath volume (Liters)",
           "auto_sync_clock": "Sync device time daily at 04:15:00 if off by more than 1 minute",
           "shower_output": "Average shower output (Liters per minute)"

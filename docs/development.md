@@ -21,12 +21,13 @@ The development requirements include the components that Home Assistant loads du
 
 Keep port 18124 free. The script starts Home Assistant on `127.0.0.1:18124` with a temporary configuration, dummy credentials and simulated MyStiebel responses. It uses no existing Home Assistant configuration or physical devices. It stops the instance and removes the temporary directory on exit.
 
-A successful run prints five `PASS` lines and exits with status zero. The test covers the following scenarios.
+A successful run prints six `PASS` lines and exits with status zero. The test covers the following scenarios.
 
 - Two WWK-I entries register 204 entities each, including disabled entities. The test checks manual clock sync, the default-off daily schedule, opt-in and cleanup on unload.
 - Hot Water Plus accepts a planned deadline before activation and clears it when switched off.
 - Legacy credentials move to Home Assistant storage. A legacy sensor keeps its entity ID across a reload.
-- The LWZx80 registers 12 read-only entities. Its options flow ends with `read_only_ventilation`. Simulated readings verify bypass state, fan level and requested mode. The device remains available without a clock register.
+- The LWZx80 registers 12 read-only entities by default. Simulated readings verify bypass state, fan level and requested mode. The device remains available without a clock register.
+- Enabling ventilation control adds a mode selector. The test checks the outgoing command, independent fan speed, the device echo and disabling the control again.
 
 Home Assistant may log a camera performance warning if the native `libturbojpeg` library is missing. These checks do not use camera snapshots.
 

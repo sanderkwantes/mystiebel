@@ -77,6 +77,25 @@ class WebSocketClient:
         self._task = None
         self._current_ws = None
         self._subscribed = False
+        self._requests: dict[int, asyncio.Future] = {}
+
+    async def async_request(self, message):
+        """Wait for a specific RPC reply while the listener handles other traffic."""
+        ws = self.coordinator.ws
+        if ws is None or ws.closed:
+            raise ConnectionError("WebSocket unavailable")
+        request_id = message["id"]
+        future = asyncio.get_running_loop().create_future()
+        self._requests[request_id] = future
+        try:
+            async with asyncio.timeout(10):
+                await ws.send_json(message)
+                response = await future
+            if "error" in response:
+                raise ValueError("Cloud request failed")
+            return response["result"]
+        finally:
+            self._requests.pop(request_id, None)
 
     def start(self) -> None:
         """Start the WebSocket client as a background task."""
@@ -233,6 +252,12 @@ class WebSocketClient:
         try:
             data = json.loads(text)
             _LOGGER.debug("[websocket] Received: %s", data)
+
+            future = self._requests.get(data.get("id"))
+            if future is not None:
+                if not future.done():
+                    future.set_result(data)
+                return
 
             # Route to appropriate handler based on message type
             if self._is_login_response(data):

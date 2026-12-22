@@ -154,6 +154,14 @@ async def test_privacy_and_entry_isolation(setup_entry):
     assert result["issue_report"]["profile"]["status"] == "supported_read_only"
     assert not result["issue_report"]["websocket_connected"]
     assert result["issue_report"]["registers"]["unknown"] == {}
+    from custom_components.mystiebel.ventilation import VentilationControl
+
+    other.ventilation = VentilationControl(other)
+    result = await diag.async_get_config_entry_diagnostics(hass, second)
+    assert result["issue_report"]["profile"]["status"] == "beta_control_enabled"
+    other.ventilation.close()
+    result = await diag.async_get_config_entry_diagnostics(hass, second)
+    assert result["issue_report"]["profile"]["status"] == "control_blocked"
     other.ws.send_json.assert_not_called()
     c.ws.send_json.assert_not_called()
 
