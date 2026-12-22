@@ -18,19 +18,27 @@ _CONTROL_DOMAINS = {"switch", "number", "select", "time", "datetime", "button"}
 _HOT_WATER_FIELDS = ("2391", "2394", "2486", "2487", "2488", "2751", "2758")
 
 
+def _numeric_text(value: Any) -> str:
+    """Strip insignificant fractional zeros for validation without rounding."""
+    text = str(value)
+    if re.fullmatch(r"-?[0-9]+\.[0-9]+", text):
+        return text.rstrip("0").rstrip(".")
+    return text
+
+
 def _hot_water_plus_values(values: dict[str, Any]) -> dict[str, Any]:
     """Keep numeric WWK readings separate from the public issue report."""
     return {
         key: values[key]
         for key in _HOT_WATER_FIELDS
         if key in values
-        and re.fullmatch(r"-?[0-9]{1,10}(?:\.[0-9]{1,3})?", str(values[key]))
+        and re.fullmatch(r"-?[0-9]{1,10}(?:\.[0-9]{1,3})?", _numeric_text(values[key]))
     }
 
 
 def _firmware(data: dict, registers: tuple[int, ...]) -> str | None:
     """Format only complete version fields, never product or gateway IDs."""
-    parts = [str(data.get(index)) for index in registers]
+    parts = [_numeric_text(data.get(index)) for index in registers]
     if not all(re.fullmatch(r"[0-9]{1,4}", part) for part in parts):
         return None
     major, minor, patch, build = map(int, parts)

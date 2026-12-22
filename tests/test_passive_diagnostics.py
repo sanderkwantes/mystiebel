@@ -179,3 +179,55 @@ def test_bounded_tracking_and_missing_data():
     assert result["missing"] == []
     assert result["unknown"]["3000"]["maximum_observed"] == 1.5
     assert result["unknown"]["3001"] == {"data_type": "mixed", "changes_observed": 1}
+
+
+async def test_fixed_point_snapshot_and_numeric_clock_update(setup_entry):
+    hass, entry, c = setup_entry("private-id")
+    water = {
+        "2391": "1700000000.0000",
+        "2394": "0.0000",
+        "2486": "120.0000",
+        "2487": "0.0000",
+        "2488": "0.0000",
+        "2751": "1.0000",
+        "2758": "7.0000",
+    }
+    c.data.update({int(k): v for k, v in water.items()})
+    c.data.update(
+        {
+            65535: "1.0000",
+            65536: 0.0,
+            65537: "00.0000",
+            65560: "80.0000",
+            65523: 2.0,
+            65524: "1",
+            65559: 3,
+            65525: "0042.0000",
+        }
+    )
+    for clock in ("1700000000.0000", 1700000060.0):
+        c.data[2391] = clock
+        result = await diag.async_get_config_entry_diagnostics(hass, entry)
+        assert result["hot_water_plus"] == {**water, "2391": clock}
+        report = result["issue_report"]
+        assert report["firmware"] == {
+            "controller": "1.0.00.0080",
+            "wifi_adapter": "2.1.03.0042",
+        }
+        assert "1700000" not in json.dumps(report)
+        assert "hot_water_plus" not in report
+    c.ws.send_json.assert_not_called()
+
+
+@pytest.mark.parametrize(
+    "bad", [None, True, "1.0001", "1e2", "NaN", "inf", "private", "1.0x", "12345678901"]
+)
+def test_invalid_readings_are_not_coerced(bad):
+    assert diag._firmware({1: 1, 2: 0, 3: 0, 4: bad}, (1, 2, 3, 4)) is None
+    assert diag._hot_water_plus_values({"2394": bad, "65553": "1.0000"}) == {}
+
+
+def test_firmware_requires_complete_bounded_integer_parts():
+    assert diag._firmware({1: 1, 2: 0, 3: 0}, (1, 2, 3, 4)) is None
+    for bad in ("-1.0000", "10000.0000", 1.5):
+        assert diag._firmware({1: 1, 2: 0, 3: 0, 4: bad}, (1, 2, 3, 4)) is None
