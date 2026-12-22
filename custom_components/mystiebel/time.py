@@ -5,9 +5,7 @@ from datetime import datetime, time, timedelta
 
 from homeassistant.components.time import TimeEntity
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
-from homeassistant.helpers.entity import DeviceInfo, EntityCategory
-from homeassistant.helpers.update_coordinator import CoordinatorEntity
+from homeassistant.helpers.entity import EntityCategory
 
 from .const import DOMAIN
 from .sensor import MyStiebelBaseEntity
@@ -167,7 +165,7 @@ class MyStiebelTimeEntity(MyStiebelBaseEntity, TimeEntity):
         await self.coordinator.async_set_value(self._register_index, new_encoded_value)
 
 
-class MyStiebelHygieneTimeEntity(CoordinatorEntity, TimeEntity):
+class MyStiebelHygieneTimeEntity(MyStiebelBaseEntity, TimeEntity):
     """Combined time entity for hygiene program start time."""
 
     def __init__(self, coordinator) -> None:
@@ -181,25 +179,6 @@ class MyStiebelHygieneTimeEntity(CoordinatorEntity, TimeEntity):
         self._attr_icon = "mdi:clock-check"
         self._attr_entity_category = EntityCategory.CONFIG
         self._attr_entity_registry_enabled_default = True  # Enable by default as it's useful
-
-        # Device info, built in one call: since Home Assistant 2026.11 DeviceInfo
-        # is a dataclass, and setting its keys afterwards is deprecated
-        optional_device_info = {}
-        if coordinator.sw_version:
-            optional_device_info["sw_version"] = coordinator.sw_version
-
-        if coordinator.mac_address:
-            optional_device_info["connections"] = {
-                (CONNECTION_NETWORK_MAC, coordinator.mac_address)
-            }
-
-        self._attr_device_info = DeviceInfo(
-            identifiers={(DOMAIN, coordinator.installation_id)},
-            name=coordinator.device_name,
-            manufacturer="Stiebel Eltron",
-            model=coordinator.model,
-            **optional_device_info,
-        )
 
     def _handle_coordinator_update(self) -> None:
         """Handle updated data from the coordinator."""
@@ -248,8 +227,7 @@ class MyStiebelHygieneTimeEntity(CoordinatorEntity, TimeEntity):
     def available(self) -> bool:
         """Return if entity is available."""
         return (
-            self.coordinator.last_update_success
-            and self.coordinator.device_online
+            super().available
             and self._hour_register in self.coordinator.data
             and self._minute_register in self.coordinator.data
         )

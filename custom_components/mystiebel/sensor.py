@@ -1,12 +1,12 @@
 """Sensor platform for MyStiebel integration."""
 
-from datetime import UTC, datetime
 import logging
+from datetime import UTC, datetime
 
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC
-from homeassistant.helpers.entity import EntityCategory
+from homeassistant.helpers.entity import DeviceInfo, EntityCategory
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from .const import (
@@ -128,15 +128,25 @@ class MyStiebelBaseEntity(CoordinatorEntity):
         self._param = param
 
     @property
-    def device_info(self):
-        return {
-            "identifiers": {(DOMAIN, self.coordinator.installation_id)},
-            "name": self.coordinator.device_name,
-            "manufacturer": "Stiebel Eltron",
-            "model": self.coordinator.model,
-            "sw_version": self.coordinator.sw_version,
-            "connections": {(CONNECTION_NETWORK_MAC, self.coordinator.mac_address)},
-        }
+    def device_info(self) -> DeviceInfo:
+        """Build device metadata in one call, omitting unknown optional fields."""
+        coordinator = self.coordinator
+        optional_device_info = {}
+        if coordinator.sw_version:
+            optional_device_info["sw_version"] = coordinator.sw_version
+
+        if coordinator.mac_address:
+            optional_device_info["connections"] = {
+                (CONNECTION_NETWORK_MAC, coordinator.mac_address)
+            }
+
+        return DeviceInfo(
+            identifiers={(DOMAIN, coordinator.installation_id)},
+            name=coordinator.device_name,
+            manufacturer="Stiebel Eltron",
+            model=coordinator.model,
+            **optional_device_info,
+        )
 
     @property
     def available(self):
