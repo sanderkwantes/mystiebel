@@ -78,7 +78,9 @@ PARAMETERS = {
 class FakeCoordinator:
     def __init__(self, parameters):
         self.parameters = parameters
-        self.active_fields = list(parameters.keys()) + [next(iter(EXCLUDED_INDIVIDUAL_SENSORS))]
+        self.active_fields = list(parameters.keys()) + [
+            next(iter(EXCLUDED_INDIVIDUAL_SENSORS))
+        ]
         self.alarms = {}
         self.installation_id = "test-install"
         self.device_name = "Test device"
@@ -153,7 +155,9 @@ async def test_excluded_register_claimed_by_nobody():
     sensors = await _collect(sensor, hass)
 
     claimed_indexes = {
-        e._register_index for e in binary_sensors + sensors if hasattr(e, "_register_index")
+        e._register_index
+        for e in binary_sensors + sensors
+        if hasattr(e, "_register_index")
     }
     assert excluded_idx not in claimed_indexes
 

@@ -1,0 +1,20 @@
+homeassistant==2026.12.3
+pytest==9.2.0
+pytest-asyncio==1.5.0
+ruff==0.17.8
+
+# Home Assistant loads these components during the isolated smoke test.
+# Keep these pins in sync with the Home Assistant release above.
+aiohasupervisor==0.11.0
+gazetteer-matcher==1.1.0
+ha-ffmpeg==3.2.2
+hassil==3.13.1
+home-assistant-frontend==20261125.7
+home-assistant-intents==2026.12.1
+infrared-protocols==10.9.0
+mutagen==1.48.1
+numpy==2.3.2
+pymicro-vad==1.0.1
+pyspeex-noise==1.0.2
+PyTurboJPEG==1.8.3
+rf-protocols==4.3.0

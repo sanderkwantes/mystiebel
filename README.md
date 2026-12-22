@@ -120,6 +120,8 @@ Use the [passive diagnostics guide](docs/passive-diagnostics.md) and the [new de
 
 ## Contributions
 
+The [local development guide](docs/development.md) covers environment setup, automated tests and a Home Assistant smoke test using simulated devices.
+
 Contributions are welcome! If you find a bug or have a feature request, please open an issue on the GitHub repository.
 
 ## Disclaimer

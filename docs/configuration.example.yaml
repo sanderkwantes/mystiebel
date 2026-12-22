@@ -1,0 +1,11 @@
+homeassistant:
+  name: MyStiebel Dev
+  time_zone: Europe/Amsterdam
+  country: NL
+  unit_system: metric
+http:
+  server_host: 127.0.0.1
+  server_port: 18123
+frontend:
+config:
+lovelace:
