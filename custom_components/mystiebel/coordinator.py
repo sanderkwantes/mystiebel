@@ -3,9 +3,12 @@
 import asyncio
 import logging
 from asyncio import Event, Lock
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import datetime, timedelta
 from typing import Any
 
+from homeassistant.core import callback
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
@@ -29,8 +32,17 @@ def _same_value(a: Any, b: Any) -> bool:
     """Compare register values, treating 50 and 50.0 as equal."""
     try:
         return float(a) == float(b)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return a == b
+
+
+@dataclass
+class PendingWrite:
+    """One outstanding register write and its latest confirmed fallback."""
+
+    requested: Any
+    previous: Any
+    cancel: Callable[[], None]
 
 
 class MyStiebelCoordinator(DataUpdateCoordinator):
@@ -78,14 +90,12 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
         self._stale_threshold = timedelta(seconds=60)  # Update HA at least every minute
         # Until the device clock is seen advancing, count from startup: the
         # first snapshot after a restart may be stale cloud data.
-        self.planned_hot_water_end: datetime | None = None
         self.clock_advanced = False
-        self._clock_seen = False
         self._last_clock: float | None = None
         self._device_time_changed = dt_util.utcnow()
         self._device_was_online = True
-        # register -> (requested value, value before the write)
-        self._pending_writes: dict[int, tuple[Any, Any]] = {}
+        self.planned_hot_water_end: datetime | None = None
+        self._pending_writes: dict[int, PendingWrite] = {}
 
     @property
     def clock_write_pending(self) -> bool:
@@ -99,21 +109,23 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
     @property
     def device_online(self) -> bool:
         """Return True if the device clock advanced recently."""
+        # Ventilation units and some firmware versions have no device clock.
+        if DEVICE_TIME_REGISTER not in self.data:
+            return True
         return dt_util.utcnow() - self._device_time_changed < DEVICE_OFFLINE_AFTER
 
     def _observe_clock(self, value: Any) -> None:
         """Require two distinct readings on the current connection."""
         try:
             seconds = float(value)
-        except (ValueError, TypeError):
+        except (ValueError, TypeError, OverflowError):
             return
         if not seconds.is_integer() or seconds <= 0 or seconds == 1451602800:
             return
-        if self._clock_seen and seconds != self._last_clock:
+        if self._last_clock is not None and seconds != self._last_clock:
             self.clock_advanced = True
             self._device_time_changed = dt_util.utcnow()
         self._last_clock = seconds
-        self._clock_seen = True
 
     def _log_device_online_change(self) -> None:
         """Log once when the device goes offline or comes back."""
@@ -162,6 +174,7 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
 
         from_device is False for the optimistic update after a write.
         """
+
         async def _update() -> None:
             async with self._data_lock:
                 changed = False
@@ -171,8 +184,12 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
                     if register is not None:
                         if from_device:
                             pending = self._pending_writes.get(register)
-                            if pending and _same_value(pending[0], value):
-                                del self._pending_writes[register]
+                            if pending:
+                                if _same_value(pending.requested, value):
+                                    pending.cancel()
+                                    del self._pending_writes[register]
+                                else:
+                                    pending.previous = value
                             if register == DEVICE_TIME_REGISTER:
                                 self._observe_clock(value)
                         # Check if value actually changed
@@ -220,7 +237,7 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
         """Set the WebSocket connection."""
         if self.ws is not ws:
             self.clock_advanced = False
-            self._clock_seen = False
+            self._last_clock = None
         self.ws = ws
 
     def set_token(self, token: str):
@@ -249,14 +266,7 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
             return False
 
         for register, value in values.items():
-            previous = self.data.get(register)
-            if not _same_value(previous, value):
-                self._pending_writes[register] = (value, previous)
-                async_call_later(
-                    self.hass,
-                    WRITE_CONFIRM_TIMEOUT,
-                    lambda _now, idx=register, target=value: self._check_write_confirmed(idx, target),
-                )
+            self._track_write(register, value)
         # Only actual device readings may drive the clock and liveness sensors.
         optimistic = [
             field for field in message["params"]["fields"]
@@ -266,13 +276,36 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
             self.process_data_update(optimistic, from_device=False)
         return True
 
-    def _check_write_confirmed(self, register_index: int, value: Any) -> None:
+    def _track_write(self, register_index: int, value: Any) -> None:
+        """Retain the last confirmed value across overlapping writes."""
+        pending = self._pending_writes.pop(register_index, None)
+        previous = self.data.get(register_index)
+        if pending:
+            pending.cancel()
+            previous = pending.previous
+        if _same_value(previous, value):
+            return
+
+        @callback
+        def on_timeout(_now):
+            self._check_write_confirmed(register_index, write)
+
+        cancel = async_call_later(self.hass, WRITE_CONFIRM_TIMEOUT, on_timeout)
+        write = PendingWrite(value, previous, cancel)
+        self._pending_writes[register_index] = write
+
+    def cancel_pending_writes(self) -> None:
+        """Discard outstanding timers when the entry unloads."""
+        for pending in self._pending_writes.values():
+            pending.cancel()
+        self._pending_writes.clear()
+
+    def _check_write_confirmed(self, register_index: int, pending: PendingWrite) -> None:
         """Revert a write the device did not confirm in time."""
-        pending = self._pending_writes.get(register_index)
-        if not pending or not _same_value(pending[0], value):
-            return  # confirmed, or superseded by a newer write
+        if self._pending_writes.get(register_index) is not pending:
+            return
         del self._pending_writes[register_index]
-        previous = pending[1]
+        value, previous = pending.requested, pending.previous
         _LOGGER.warning(
             "%s did not confirm setting register %d to %s within %d s; "
             "the change was probably lost",
@@ -281,6 +314,10 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
             value,
             WRITE_CONFIRM_TIMEOUT,
         )
+        if register_index == DEVICE_TIME_REGISTER:
+            # Clock writes are never optimistic. Re-enable the sync button.
+            self.async_update_listeners()
+            return
         if not _same_value(self.data.get(register_index), value):
             return  # the device has reported another value meanwhile; keep it
         self.process_data_update(

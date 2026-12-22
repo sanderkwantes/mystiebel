@@ -188,6 +188,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         bath_volume,
         shower_output,
     )
+    entry.async_on_unload(coordinator.cancel_pending_writes)
     hass.data[DOMAIN][entry.entry_id] = coordinator
 
     language = hass.config.language

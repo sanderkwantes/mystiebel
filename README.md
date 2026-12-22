@@ -84,6 +84,12 @@ You can configure the values for the calculated sensors (Available Baths and Sho
 
 If Home Assistant starts before DNS or the network is ready, it retries MyStiebel setup automatically. Check **Settings → Devices & services → MyStiebel** for the [retry message and recovery details](docs/issue-22-startup-retry.md).
 
+### Offline devices and unconfirmed changes
+
+The cloud can keep returning old readings after a boiler loses its connection. Once a device reports its clock, Home Assistant marks its entities unavailable if the clock stops changing for 10 minutes. A fresh clock update restores availability. Devices without a clock, such as the LWZx80, skip this check.
+
+When a setting changes, Home Assistant waits up to 30 seconds for the device to confirm it. If confirmation never arrives, the integration logs a warning and restores the last reported value in Home Assistant. It sends no rollback command to the device. For changes involving multiple registers, such as Hot Water Plus, each register is checked separately.
+
 ### Device clock
 
 On supported WWK devices, **Device time** and **Clock drift** show the reported local clock and its difference from Home Assistant in minutes. Positive values mean the device is ahead. Use **Synchronize time** for a manual correction after a fresh clock update arrives.
