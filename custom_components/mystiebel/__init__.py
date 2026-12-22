@@ -8,7 +8,11 @@ import aiohttp
 import voluptuous as vol
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
-from homeassistant.exceptions import ConfigEntryAuthFailed, ConfigEntryNotReady
+from homeassistant.exceptions import (
+    ConfigEntryAuthFailed,
+    ConfigEntryNotReady,
+    HomeAssistantError,
+)
 from homeassistant.helpers import aiohttp_client
 from homeassistant.helpers import entity_registry as er
 
@@ -105,53 +109,41 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     entry.async_on_unload(entry.add_update_listener(async_reload_entry))
     session = aiohttp_client.async_get_clientsession(hass)
 
-    # Load credential store
     credential_store = CredentialStore(hass)
-    await credential_store.async_load()
+    try:
+        if "username" in entry.data:
+            credentials = entry.data
+            credential_id = str(uuid.uuid4())
+            await credential_store.async_save(
+                entry_id=credential_id,
+                username=credentials["username"],
+                password=credentials["password"],
+                client_id=credentials["client_id"],
+            )
+            # Replace the legacy fields only after the store verifies the write.
+            hass.config_entries.async_update_entry(
+                entry,
+                data={
+                    "credential_id": credential_id,
+                    "installation_id": credentials["installation_id"],
+                },
+            )
+            _LOGGER.info("Migrated MyStiebel credentials to Home Assistant storage")
+        else:
+            credential_id = entry.data.get("credential_id")
+            if not credential_id:
+                _LOGGER.error("Missing MyStiebel credential reference")
+                return False
+            credentials = await credential_store.async_get(credential_id)
+            if not credentials:
+                _LOGGER.error("MyStiebel credentials not found in Home Assistant storage")
+                return False
+    except (HomeAssistantError, OSError) as err:
+        raise ConfigEntryNotReady("Cannot access MyStiebel credential storage") from err
 
-    # Check if this is an old entry with plain text credentials
-    if "username" in entry.data:
-        _LOGGER.info("Migrating plain text credentials to encrypted storage")
-
-        # Save current credentials before removing them
-        username = entry.data["username"]
-        password = entry.data["password"]
-        client_id = entry.data["client_id"]
-
-        # Generate new credential ID
-        credential_id = str(uuid.uuid4())
-
-        # Save credentials to encrypted storage
-        await credential_store.async_save(
-            entry_id=credential_id,
-            username=username,
-            password=password,
-            client_id=client_id,
-        )
-
-        # Update config entry to remove plain text credentials
-        new_data = {
-            "credential_id": credential_id,
-            "installation_id": entry.data["installation_id"],
-        }
-        hass.config_entries.async_update_entry(entry, data=new_data)
-
-        _LOGGER.info("Migration complete - credentials are now encrypted")
-    else:
-        # New entry or already migrated - get credentials from encrypted storage
-        credential_id = entry.data.get("credential_id")
-        if not credential_id:
-            _LOGGER.error("No credential_id found in config entry")
-            return False
-
-        credentials = await credential_store.async_get(credential_id)
-        if not credentials:
-            _LOGGER.error("Credentials not found in encrypted storage for ID %s", credential_id)
-            return False
-
-        username = credentials["username"]
-        password = credentials["password"]
-        client_id = credentials["client_id"]
+    username = credentials["username"]
+    password = credentials["password"]
+    client_id = credentials["client_id"]
 
     installation_id = str(entry.data["installation_id"])
 
@@ -246,12 +238,10 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
     """Handle removal of an entry (only when actually deleted)."""
-    # Clean up encrypted credentials only when entry is removed
+    # Clean up stored credentials only when entry is removed
     if "credential_id" in entry.data:
         credential_store = CredentialStore(hass)
-        await credential_store.async_load()
         await credential_store.async_remove(entry.data["credential_id"])
-        _LOGGER.debug("Removed encrypted credentials for entry %s", entry.entry_id)
 
 
 async def async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:

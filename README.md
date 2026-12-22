@@ -63,6 +63,12 @@ Configuration is done entirely through the Home Assistant UI.
 
 The integration will be set up, and a new device with all its entities will be added to Home Assistant. Repeat these steps for each device. If two devices have the same model and city, use the installation ID in parentheses to tell them apart. See [multiple installations and existing entity IDs](docs/issue-20-multiple-installations.md).
 
+### Credential storage
+
+MyStiebel stores credentials in `.storage/mystiebel_credentials` inside the Home Assistant configuration directory. The integration uses atomic writes and restricts file access to the owner on POSIX systems. It does **not** encrypt the password itself. Protect the configuration directory and its backups, and never attach the credentials file to an issue.
+
+During setup, older entries move their credentials to this file automatically. The integration verifies the saved data before replacing the original login fields with a credential reference. Reloading an entry keeps its credentials. Removing it deletes only its own record.
+
 ## Post-Installation Usage
 
 ### Enabling Entities

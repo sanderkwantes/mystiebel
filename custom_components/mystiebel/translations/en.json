@@ -23,6 +23,7 @@
       "no_devices_found": "No devices found on this account."
     },
     "abort": {
+      "credential_storage_failed": "Could not save your MyStiebel credentials. Check Home Assistant storage and try again.",
       "already_configured": "This device is already configured."
     }
   },

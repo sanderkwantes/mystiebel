@@ -9,6 +9,7 @@ import voluptuous as vol
 from homeassistant import config_entries
 from homeassistant.core import callback
 from homeassistant.data_entry_flow import FlowResult
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import aiohttp_client
 
 from .const import DOMAIN
@@ -108,15 +109,15 @@ class MyStiebelConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
             # Generate unique credential ID for this entry
             credential_id = str(uuid.uuid4())
 
-            # Store credentials in encrypted storage
-            credential_store = CredentialStore(self.hass)
-            await credential_store.async_load()
-            await credential_store.async_save(
-                entry_id=credential_id,
-                username=self.user_credentials["username"],
-                password=self.user_credentials["password"],
-                client_id=self.user_credentials["client_id"],
-            )
+            try:
+                await CredentialStore(self.hass).async_save(
+                    entry_id=credential_id,
+                    username=self.user_credentials["username"],
+                    password=self.user_credentials["password"],
+                    client_id=self.user_credentials["client_id"],
+                )
+            except (HomeAssistantError, OSError):
+                return self.async_abort(reason="credential_storage_failed")
 
             # Only store credential ID and installation ID in config entry
             return self.async_create_entry(
