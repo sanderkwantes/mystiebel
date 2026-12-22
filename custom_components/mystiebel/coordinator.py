@@ -6,13 +6,31 @@ from asyncio import Event, Lock
 from datetime import datetime, timedelta
 from typing import Any
 
+from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
+
+# The device pushes its clock (register 2391, "Device time") every minute while
+# it is connected. The cloud keeps serving the last known values when the
+# device drops off, so a clock that stops advancing is the only offline signal.
 DEVICE_TIME_REGISTER = 2391
+DEVICE_OFFLINE_AFTER = timedelta(minutes=10)
+
+# The cloud drops a requested value if the device does not fetch it within
+# 20 seconds; the device echoes an accepted value via valuesChanged.
+WRITE_CONFIRM_TIMEOUT = 30  # seconds
+
+
+def _same_value(a: Any, b: Any) -> bool:
+    """Compare register values, treating 50 and 50.0 as equal."""
+    try:
+        return float(a) == float(b)
+    except (TypeError, ValueError):
+        return a == b
 
 
 class MyStiebelCoordinator(DataUpdateCoordinator):
@@ -58,20 +76,20 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
         self._data_lock = Lock()
         self._last_ha_update = datetime.now()
         self._stale_threshold = timedelta(seconds=60)  # Update HA at least every minute
-
+        # Until the device clock is seen advancing, count from startup: the
+        # first snapshot after a restart may be stale cloud data.
         self.planned_hot_water_end: datetime | None = None
         self.clock_advanced = False
         self._clock_seen = False
         self._last_clock: float | None = None
         self._device_time_changed = dt_util.utcnow()
-        self._clock_pending_until: datetime | None = None
+        self._device_was_online = True
+        # register -> (requested value, value before the write)
+        self._pending_writes: dict[int, tuple[Any, Any]] = {}
 
     @property
     def clock_write_pending(self) -> bool:
-        return (
-            self._clock_pending_until is not None
-            and dt_util.utcnow() < self._clock_pending_until
-        )
+        return DEVICE_TIME_REGISTER in self._pending_writes
 
     @property
     def device_time_observed(self) -> datetime:
@@ -80,7 +98,8 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
 
     @property
     def device_online(self) -> bool:
-        return dt_util.utcnow() - self._device_time_changed < timedelta(minutes=10)
+        """Return True if the device clock advanced recently."""
+        return dt_util.utcnow() - self._device_time_changed < DEVICE_OFFLINE_AFTER
 
     def _observe_clock(self, value: Any) -> None:
         """Require two distinct readings on the current connection."""
@@ -93,9 +112,24 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
         if self._clock_seen and seconds != self._last_clock:
             self.clock_advanced = True
             self._device_time_changed = dt_util.utcnow()
-            self._clock_pending_until = None
         self._last_clock = seconds
         self._clock_seen = True
+
+    def _log_device_online_change(self) -> None:
+        """Log once when the device goes offline or comes back."""
+        online = self.device_online
+        if online == self._device_was_online:
+            return
+        self._device_was_online = online
+        if online:
+            _LOGGER.info("%s is sending data again", self.device_name)
+        else:
+            _LOGGER.warning(
+                "No new data from %s since %s; marking its entities unavailable "
+                "(device probably lost its cloud connection)",
+                self.device_name,
+                dt_util.as_local(self._device_time_changed).strftime("%H:%M"),
+            )
 
     async def _async_update_data(self) -> dict[int, Any]:
         """Fetch fresh data from the MyStiebel WebSocket or return last snapshot."""
@@ -115,13 +149,19 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
             else:
                 _LOGGER.debug("WebSocket not connected during update poll")
 
+            self._log_device_online_change()
             # Always deliver current data to HA, even if unchanged this cycle,
             # so entities never sit stale between valuesChanged pushes.
             self.async_set_updated_data(self.data.copy())
             return self.data.copy()
 
-    def process_data_update(self, data_updates: list[dict[str, Any]]) -> None:
-        """Process incoming data updates in a thread-safe manner."""
+    def process_data_update(
+        self, data_updates: list[dict[str, Any]], from_device: bool = True
+    ) -> None:
+        """Process incoming data updates in a thread-safe manner.
+
+        from_device is False for the optimistic update after a write.
+        """
         async def _update() -> None:
             async with self._data_lock:
                 changed = False
@@ -129,8 +169,12 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
                     register = update.get("registerIndex")
                     value = update.get("displayValue")
                     if register is not None:
-                        if register == DEVICE_TIME_REGISTER:
-                            self._observe_clock(value)
+                        if from_device:
+                            pending = self._pending_writes.get(register)
+                            if pending and _same_value(pending[0], value):
+                                del self._pending_writes[register]
+                            if register == DEVICE_TIME_REGISTER:
+                                self._observe_clock(value)
                         # Check if value actually changed
                         if self.data.get(register) != value:
                             self.data[register] = value
@@ -138,6 +182,7 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
                             _LOGGER.debug(
                                 "Updated register %d: %s", register, value
                             )
+                self._log_device_online_change()
 
                 # Update HA if data changed OR if last update was too long ago
                 time_since_update = datetime.now() - self._last_ha_update
@@ -203,13 +248,42 @@ class MyStiebelCoordinator(DataUpdateCoordinator):
             _LOGGER.error("Failed to send registers %s: %s", list(values), err)
             return False
 
-        if DEVICE_TIME_REGISTER in values:
-            self._clock_pending_until = dt_util.utcnow() + timedelta(seconds=30)
+        for register, value in values.items():
+            previous = self.data.get(register)
+            if not _same_value(previous, value):
+                self._pending_writes[register] = (value, previous)
+                async_call_later(
+                    self.hass,
+                    WRITE_CONFIRM_TIMEOUT,
+                    lambda _now, idx=register, target=value: self._check_write_confirmed(idx, target),
+                )
         # Only actual device readings may drive the clock and liveness sensors.
         optimistic = [
             field for field in message["params"]["fields"]
             if field["registerIndex"] != DEVICE_TIME_REGISTER
         ]
         if optimistic:
-            self.process_data_update(optimistic)
+            self.process_data_update(optimistic, from_device=False)
         return True
+
+    def _check_write_confirmed(self, register_index: int, value: Any) -> None:
+        """Revert a write the device did not confirm in time."""
+        pending = self._pending_writes.get(register_index)
+        if not pending or not _same_value(pending[0], value):
+            return  # confirmed, or superseded by a newer write
+        del self._pending_writes[register_index]
+        previous = pending[1]
+        _LOGGER.warning(
+            "%s did not confirm setting register %d to %s within %d s; "
+            "the change was probably lost",
+            self.device_name,
+            register_index,
+            value,
+            WRITE_CONFIRM_TIMEOUT,
+        )
+        if not _same_value(self.data.get(register_index), value):
+            return  # the device has reported another value meanwhile; keep it
+        self.process_data_update(
+            [{"registerIndex": register_index, "displayValue": previous}],
+            from_device=False,
+        )

@@ -249,6 +249,7 @@ class MyStiebelHygieneTimeEntity(CoordinatorEntity, TimeEntity):
         """Return if entity is available."""
         return (
             self.coordinator.last_update_success
+            and self.coordinator.device_online
             and self._hour_register in self.coordinator.data
             and self._minute_register in self.coordinator.data
         )
