@@ -24,7 +24,7 @@ Available entities depend on the device profile. Ventilation units report extrac
     * Formatted runtime sensors for compressor and heating element (e.g., "8 d, 20 h").
     * Calculated sensors for "Available Baths" and "Available Shower Time" based on user-configurable values.
 * **Smart Entity Management:** To provide a clean user experience out-of-the-box, only a curated list of essential sensors and controls are enabled by default. All other "installer" or diagnostic entities are created but disabled, and can be enabled by the user via the entity registry.
-* **Multilingual Support:** All entity names and configuration screens are fully translated and will automatically use the language configured in your Home Assistant instance (supports English, Dutch, German, Polish, Slovenian, Italian, French, Spanish, Czech, Hungarian, and Slovak based on the provided data).
+* **Languages** — The integration uses Home Assistant’s language setting where translations are available. The new LWZx80 sensor labels are in English.
 
 ## Prerequisites
 
@@ -38,7 +38,7 @@ The recommended way to install this integration is through the Home Assistant Co
 1.  **Add Custom Repository in HACS:**
     * Go to **HACS > Integrations** in your Home Assistant sidebar.
     * Click the three dots in the top right corner and select **"Custom repositories"**.
-    * In the "Repository" field, paste the URL of your GitHub repository.
+    * In the "Repository" field, paste `https://github.com/sanderkwantes/mystiebel`.
     * In the "Category" dropdown, select **"Integration"**.
     * Click **"ADD"**.
 
